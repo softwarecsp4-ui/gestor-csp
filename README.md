@@ -37,7 +37,6 @@ Documentación: https://docs.streamlit.io/deploy/streamlit-community-cloud/deplo
 - `src/kpis.py`: fórmulas, agregaciones, costos estimados y consumo teórico.
 - `src/ui.py`: tarjetas, gráficos, tablas y descarga Excel.
 - `assets/`: logo original y CSS responsivo (tarjetas en 2 columnas en móvil, una en pantallas muy estrechas; gráficos apilados; sidebar plegable).
-- `data/demo/`: ejemplos académicos extraídos de la planilla del grupo 12. No depositar aquí datos del restaurante real.
 - `.streamlit/`: tema y ejemplo de configuración de conexión. `secrets.toml` real se ignora con Git.
 - `tests/`: pruebas de cálculos y datos vacíos.
 

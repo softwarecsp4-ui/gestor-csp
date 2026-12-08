@@ -60,12 +60,14 @@ SUPABASE_SERVICE_ROLE_KEY = "tu-service-role-key"
 
 ## 4. Base de datos
 
-Los archivos SQL están en `Documentos de proyecto/Supabase - SQL files/`.
+Los archivos SQL están en `sql/`.
 
-- **Base nueva**: ejecutar `supabase_schema_v2.sql` completo en el SQL Editor de Supabase. Ya incluye
-  todas las revisiones (hasta la 12). Después, crear el primer usuario Gerente.
+- **Base nueva**: ejecutar `supabase_schema_v2.sql` completo en el SQL Editor de Supabase (ya incluye
+  las revisiones hasta la 12) y después `migracion_rev13_limpieza.sql`. Luego, crear el primer usuario Gerente.
 - **Base que ya tenía el esquema v2**: aplicar en orden las migraciones que falten, de
-  `migracion_rev5_recepcion_por_linea.sql` a `migracion_rev12_datastudio.sql`.
+  `migracion_rev5_recepcion_por_linea.sql` a `migracion_rev13_limpieza.sql`.
+- El detalle de cada tabla y columna está en `docs/Diccionario de datos.md`, y los modelos conceptual y
+  lógico en `docs/Modelos de datos.md`.
 
 Principios del modelo:
 - Las ventas se guardan tal como las exporta FUDO; su Id evita duplicados.
@@ -79,11 +81,13 @@ Principios del modelo:
 
 Los KPI se leen desde vistas del esquema `reportes` con un usuario de solo lectura (`looker_lector`),
 que no puede ver las tablas ni modificar nada. Los pasos para conectarlo, las fuentes de datos y los
-gráficos están en `Documentos de proyecto/Guia Data Studio.md`.
+gráficos están en `docs/Guia Data Studio.md`.
 
 ## 6. Organización del código
 
 - `app.py`: punto de entrada, inicio de sesión, menú lateral y permisos por página.
+- `sql/`: esquema y migraciones de la base de datos.
+- `docs/`: manual de usuario, fichas de los KPI, diccionario y modelos de datos, guía de Data Studio.
 - `views/`: una vista por página (dashboard, importar, fudo, recetas, editar, indicadores,
   catalogos, exportacion, usuarios, login, reportes).
 - `src/`:

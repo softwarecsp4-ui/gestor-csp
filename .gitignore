@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 data/private/
+
+# Documentos de trabajo del equipo (solo locales)
+Documentos de proyecto/

@@ -2846,7 +2846,7 @@ COMMIT;
 --   El usuario looker_lector y sus permisos se crean en la sección 17f: solo
 --   puede leer las vistas kpi_* del esquema `reportes`. Falta ponerle clave:
 --     ALTER ROLE looker_lector PASSWORD 'escribe-aqui-una-clave-larga';
---   Conexión: ver "Documentos de proyecto/Guia Data Studio.md".
+--   Conexión: ver "docs/Guia Data Studio.md".
 -- ============================================================================
 -- FIN DEL SCRIPT
 -- ============================================================================

@@ -176,10 +176,21 @@ ir(at, 'Inventario')
 check('Inventario → Stock: tarjetas y botón Guardar ajuste (deshabilitado sin datos)', not at.exception
       and 'Para reponer' in md(at) and boton(at, 'Guardar ajuste') and boton(at, 'Guardar ajuste')[0].disabled,
       [str(e.value)[:300] for e in at.exception])
-key = f'ajuste_editor_{HOY}_0'
+from views.indicadores import _clave_editor
+check('Ajustar stock: sin ingredientes elegidos pide buscarlos (no muestra los 28 de una vez)',
+      'Busca y elige los ingredientes' in textos(at), textos(at)[:300])
+at.multiselect(key='ajuste_elegidos_0').set_value([C1]).run()
+key = _clave_editor(HOY, 0, [C1])
 at.session_state[key] = {'edited_rows': {0: {'Stock real': 4.25}}, 'added_rows': [], 'deleted_rows': []}
 at.run()
 check('al escribir un stock real: resumen de lo que se ajustará', any('Vas a ajustar 1 ingrediente' in str(x.value) for x in at.caption))
+at.multiselect(key='ajuste_elegidos_0').set_value([C1, C2]).run()
+check('al agregar otro ingrediente no se pierde lo escrito', any('Vas a ajustar 1 ingrediente' in str(x.value) for x in at.caption)
+      and at.session_state['ajuste_valores_0'] == {C1: 4.25}, at.session_state['ajuste_valores_0'])
+boton(at, 'Agregar todos')[0].click().run()
+check('"Agregar todos" pone todos los ingredientes activos', len(at.multiselect(key='ajuste_elegidos_0').value) >= 2
+      and C1 in at.multiselect(key='ajuste_elegidos_0').value)
+at.multiselect(key='ajuste_elegidos_0').set_value([C1]).run()
 boton(at, 'Guardar ajuste')[0].click().run()
 check('Guardar ajuste: queda en la base con el stock escrito',
       q(f"SELECT cantidad_contada FROM conteo_detalle d JOIN conteos_inventario c USING (id_conteo) WHERE fecha = '{HOY}' AND cod_ingrediente = '{C1}'") == '4.250',

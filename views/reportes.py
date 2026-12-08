@@ -29,7 +29,7 @@ def sales_view(v, start, end):
             st.caption('Sin ventas.')
         else:
             chart(px.pie(v.groupby('medio_pago', as_index=False).monto_venta.sum(), names='medio_pago', values='monto_venta', hole=.55,
-                        color_discrete_sequence=[RED, GREY, '#80545E', '#DCA2AF', '#E9E2E5']))
+                        color_discrete_sequence=[RED, GREY, '#80545E', '#DCA2AF', '#E9E2E5']), leyenda_abajo=True)
     section('Registro de ventas', 'Cada línea vendida en el período. Escribe parte del nombre para filtrar.')
     q = st.text_input('Buscar producto', placeholder='Ej. lomo')
     if v.empty:

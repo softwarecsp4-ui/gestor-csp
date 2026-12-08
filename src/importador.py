@@ -111,7 +111,9 @@ def listar_cargas(token: str, limite: int = 50) -> pd.DataFrame:
     columnas = ['id_carga', 'tipo_planilla', 'nombre_archivo', 'filas_insertadas', 'estado', 'creado_por', 'creado_en']
     cargas = db.select(token, 'cargas', columnas, order='id_carga.desc', limit=limite)
     usuarios = db.select(token, 'usuarios', ['id', 'nombre'])        # el Gerente ve todos; los demás, su nombre
-    cargas['cargado_por'] = cargas.creado_por.map(dict(zip(usuarios.id, usuarios.nombre))).fillna('—')
+    # Un Administrador solo puede leer su propio usuario: lo que cargó otra persona dice "Otro usuario"
+    nombre = cargas.creado_por.map(dict(zip(usuarios.id, usuarios.nombre)))
+    cargas['cargado_por'] = nombre.where(nombre.notna(), cargas.creado_por.notna().map({True: 'Otro usuario', False: '—'}))
     cargas['creado_en'] = pd.to_datetime(cargas.creado_en, utc=True).dt.tz_convert('America/Santiago')
     return cargas
 

@@ -246,12 +246,16 @@ Se recomienda contar la bodega **una vez por semana**. El conteo corrige el stoc
 alimenta el indicador de **pérdida de mercadería**.
 
 1. En **Inventario → Stock**, baje hasta la sección **Ajustar stock**.
-2. Elija la fecha del conteo. Solo se guardan las filas que usted complete.
-3. Escriba la cantidad que había **al cerrar ese día**, después de las ventas y compras del día.
-4. Presione **Guardar ajuste**. La app muestra la diferencia:
+2. Elija la fecha del conteo.
+3. En **Ingredientes que contaste**, escriba parte del nombre (por ejemplo "palta") y elija el
+   ingrediente: se agrega a la tabla. Repita con cada ingrediente contado. Para un conteo completo
+   de la bodega, presione **Agregar todos**.
+4. En la columna **Stock real**, escriba la cantidad que había **al cerrar ese día**, después de
+   las ventas y compras del día. Lo escrito no se pierde si después agrega o quita ingredientes.
+5. Presione **Guardar ajuste**. La app muestra la diferencia:
    - Una diferencia **negativa** significa que faltaba mercadería: mermas, consumo no registrado o
      porciones más grandes que la receta.
-5. Si se equivocó, use **Deshacer ajuste**.
+6. Si se equivocó, use **Deshacer ajuste**.
 
 ---
 

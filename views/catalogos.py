@@ -100,12 +100,12 @@ def _dashboard(token: str) -> None:
 
 @_protegido
 def _medios(token: str) -> None:
-    st.caption('Aparecen como lista al registrar compras y gastos. Uno que ya se usó no se elimina: '
+    st.caption('Aparecen como lista al registrar compras. Uno que ya se usó no se elimina: '
                'se desactiva y deja de ofrecerse, pero el historial lo conserva.')
     df = C.listar_medios(token)
     st.dataframe(df.assign(estado=df.activo.map({True: 'Activo', False: 'Desactivado'}))
                  [['nombre', 'estado', 'usos']].rename(columns={'nombre': 'Medio de pago', 'estado': 'Estado',
-                                                                 'usos': 'Compras y gastos'}),
+                                                                 'usos': 'Compras'}),
                  hide_index=True, use_container_width=True)
     c1, c2 = st.columns(2)
     with c1:

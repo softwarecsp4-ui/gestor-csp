@@ -1,7 +1,7 @@
 """Inventario: stock actual, ajuste de stock (conteo físico) e historial de ajustes.
 
 El stock no se guarda: se calcula como el último ajuste/conteo físico + lo que entró
-(compras recibidas) − lo que salió (ventas según recetas, mermas) después de ese día.
+(compras recibidas) − lo que salió (ventas según recetas) después de ese día.
 "Ajustar stock" registra el stock REAL de uno o varios ingredientes al cierre de un
 día; desde ahí el sistema sigue sumando y restando.
 

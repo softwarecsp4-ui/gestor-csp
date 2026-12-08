@@ -85,7 +85,7 @@ def eliminar_proveedor(token: str, rut: str) -> None:
     try:
         db.delete(token, 'proveedores', {'rut_proveedor': f'eq.{rut}'})
     except db.SupabaseError as e:
-        raise _amigable(e, en_uso='Este proveedor tiene compras o gastos registrados: no se puede eliminar. '
+        raise _amigable(e, en_uso='Este proveedor tiene compras registradas: no se puede eliminar. '
                                   'Desactívalo para que no aparezca en las listas.') from e
 
 
@@ -93,8 +93,8 @@ def eliminar_proveedor(token: str, rut: str) -> None:
 COLUMNAS_INGREDIENTE = ['cod_ingrediente', 'nombre', 'categoria', 'cod_unidad', 'stock_minimo', 'activo',
                         'es_elaborado', 'cod_receta']
 # Tablas que usan un ingrediente (la unidad de stock no cambia si aparece en alguna)
-USOS_INGREDIENTE = ('compra_detalle', 'detalle_receta', 'conteo_detalle', 'mermas',
-                    'conversiones_ingrediente', 'carta_productos')
+USOS_INGREDIENTE = ('compra_detalle', 'detalle_receta', 'conteo_detalle', 'conversiones_ingrediente',
+                    'carta_productos')
 
 
 def listar_ingredientes(token: str) -> pd.DataFrame:
@@ -142,7 +142,7 @@ def eliminar_ingrediente(token: str, cod: str) -> None:
     try:
         db.delete(token, 'ingredientes', {'cod_ingrediente': f'eq.{cod}'})
     except db.SupabaseError as e:
-        raise _amigable(e, en_uso='Este ingrediente se usa en compras, recetas, conteos o mermas: no se puede '
+        raise _amigable(e, en_uso='Este ingrediente se usa en compras, recetas o conteos: no se puede '
                                   'eliminar. Desactívalo para que no aparezca en las listas.') from e
 
 

@@ -62,7 +62,7 @@ def _usos(token: str, tabla: str, columna: str) -> pd.Series:
 # ---------------------------------------------------------------- Medios de pago
 def listar_medios(token: str) -> pd.DataFrame:
     df = db.select(token, 'medios_pago', ['nombre', 'activo'], order='nombre')
-    usos = _usos(token, 'compras', 'medio_pago').add(_usos(token, 'gastos_operacionales', 'medio_pago'), fill_value=0)
+    usos = _usos(token, 'compras', 'medio_pago')
     df['usos'] = df.nombre.map(usos).fillna(0).astype(int)
     return df
 
@@ -96,7 +96,7 @@ def eliminar_medio(token: str, nombre: str) -> None:
     try:
         db.delete(token, 'medios_pago', {'nombre': f'eq.{nombre}'})
     except db.SupabaseError as e:
-        raise _amigable(e, en_uso=f'"{nombre}" ya se usó en compras o gastos: desactívalo en vez de eliminarlo.') from e
+        raise _amigable(e, en_uso=f'"{nombre}" ya se usó en compras: desactívalo en vez de eliminarlo.') from e
 
 
 # ---------------------------------------------------------------- Categorías de ingredientes

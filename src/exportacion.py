@@ -2,7 +2,7 @@
 
 Hojas:
 - Control_Inventario_Bodega: por ingrediente, stock al inicio, entradas por compras,
-  salidas por ventas (recetas), mermas, ajuste por conteo físico y stock al cierre.
+  salidas por ventas (recetas), ajuste por conteo físico y stock al cierre.
 - Resumen_Ventas_y_Compras: ventas por canal y medio de pago; compras por estado de pago.
 - Origen_Datos: de dónde sale cada columna (trazabilidad).
 
@@ -81,8 +81,8 @@ def _inventario(token: str, desde: date, hasta: date) -> pd.DataFrame:
     periodo = mov[(mov.fecha >= desde) & (mov.fecha <= hasta)]
     por_tipo = periodo.pivot_table(index='cod_ingrediente', columns='tipo', values='cantidad', aggfunc='sum')
     tipo = lambda t: por_tipo[t].reindex(cods).fillna(0.0) if t in por_tipo else pd.Series(0.0, index=cods)  # noqa: E731
-    entradas, ventas, mermas = tipo('COMPRA'), -tipo('CONSUMO_VENTAS'), -tipo('MERMA')
-    ajuste = final - inicial - entradas + ventas + mermas  # diferencia que dejó un conteo físico del período
+    entradas, ventas = tipo('COMPRA'), -tipo('CONSUMO_VENTAS')
+    ajuste = final - inicial - entradas + ventas  # diferencia que dejó un conteo físico del período
 
     x = ing.set_index('cod_ingrediente')
     minimo = _num(x.stock_minimo)
@@ -93,17 +93,16 @@ def _inventario(token: str, desde: date, hasta: date) -> pd.DataFrame:
         'stock_inicial': inicial.values,
         'entradas_compras': entradas.values,
         'salidas_ventas': ventas.values,
-        'mermas': mermas.values,
         'ajuste_conteo': ajuste.values,
         'stock_actual_teorico': final.values,
         'stock_minimo': minimo.values,
         'activo': x.activo.astype(bool).values,
     })
-    num = ['stock_inicial', 'entradas_compras', 'salidas_ventas', 'mermas', 'ajuste_conteo', 'stock_actual_teorico',
+    num = ['stock_inicial', 'entradas_compras', 'salidas_ventas', 'ajuste_conteo', 'stock_actual_teorico',
            'stock_minimo']
     out[num] = out[num].round(3).where(out[num].abs() >= 0.0005, 0.0)
     # Desactivados sin movimientos en el período: no aportan al control
-    hubo = out[['entradas_compras', 'salidas_ventas', 'mermas', 'ajuste_conteo']].ne(0).any(axis=1)
+    hubo = out[['entradas_compras', 'salidas_ventas', 'ajuste_conteo']].ne(0).any(axis=1)
     out = out[out.activo | hubo | out.stock_actual_teorico.ne(0)].copy()
     out['estado_reposicion'] = [
         'INACTIVO' if not a else ('REPONER' if s <= m else 'STOCK SUFICIENTE')
@@ -170,11 +169,10 @@ ORIGEN = [
      'SUMA de lo RECIBIDO en el período, convertido a la unidad del ingrediente (equivalencias)'),
     ('Control_Inventario_Bodega', 'salidas_ventas', 'ventas FUDO + recetas (v_consumo_teorico)', 'cantidad',
      'SUMA(cantidad vendida × ingrediente de la receta ÷ rendimiento) en el período'),
-    ('Control_Inventario_Bodega', 'mermas', 'mermas', 'cantidad', 'SUMA de mermas registradas en el período'),
     ('Control_Inventario_Bodega', 'ajuste_conteo', 'conteo_detalle', 'cantidad_contada',
      'Diferencia que dejó un conteo físico del período (lo contado reemplaza al teórico)'),
     ('Control_Inventario_Bodega', 'stock_actual_teorico', 'v_movimientos_inventario', '-',
-     'Stock al cierre del período = inicial + entradas − salidas − mermas + ajuste'),
+     'Stock al cierre del período = inicial + entradas − salidas + ajuste'),
     ('Control_Inventario_Bodega', 'stock_minimo', 'ingredientes', 'stock_minimo', 'Mínimo definido para el ingrediente'),
     ('Control_Inventario_Bodega', 'estado_reposicion', '-', '-', 'SI(stock al cierre ≤ mínimo; "REPONER"; "STOCK SUFICIENTE")'),
     ('Resumen_Ventas_y_Compras', 'Canal / Origen', 'ventas', 'origen, sala, tipo_venta',

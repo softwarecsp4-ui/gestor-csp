@@ -18,7 +18,7 @@ Planillas Excel + exportación de FUDO → Gestor CSP (Streamlit) → Supabase �
 |---|---|:-:|:-:|:-:|
 | Dashboard | Resumen e informe de Data Studio | ✓ | ✓ | ✓ |
 | Ventas | Ventas del período (importadas desde FUDO) | ✓ | ✓ | ✓ |
-| Compras & Gastos | Boletas de compra, recepción y corrección | ✓ | ✓ | ✓ |
+| Compras | Boletas de compra, recepción y corrección | ✓ | ✓ | ✓ |
 | Recetas | Recetas de la carta y preparaciones, costo por porción | ✓ | ✓ | ✓ |
 | Inventario | Stock calculado, stock bajo el mínimo, ingredientes | ✓ | ✓ | ✓ |
 | Proveedores | Resumen y datos de proveedores | ✓ | ✓ | ✓ |
@@ -72,7 +72,7 @@ Principios del modelo:
 - La carta (lo que se vende), las recetas (cómo se prepara) y los ingredientes (lo que se compra)
   están separados.
 - El stock no se sobrescribe: se calcula con el último conteo + compras recibidas − consumo
-  teórico de las ventas − mermas.
+  teórico de las ventas; las pérdidas (mermas) aparecen como diferencia al registrar un conteo físico.
 - Seguridad por filas (RLS) según el rol; cambios registrados en `auditoria_cambios`.
 
 ## 5. Data Studio

@@ -54,14 +54,14 @@ def render() -> None:
                        file_name=nombre, mime=MIME_XLSX, icon=':material/download:', key='exp_descargar')
 
     section('Control de inventario y bodega',
-            'Stock al cierre = inicial + entradas − salidas por ventas − mermas + ajuste por conteo físico.')
+            'Stock al cierre = inicial + entradas − salidas por ventas + ajuste por conteo físico.')
     inv = s.inventario
     reponer = int((inv.estado_reposicion == 'REPONER').sum()) if not inv.empty else 0
     st.caption(f'{len(inv)} ingrediente(s) · {reponer} para reponer')
     st.dataframe(inv.rename(columns={
         'cod_ingrediente': 'Código', 'nombre_ingrediente': 'Ingrediente', 'unidad': 'Unidad',
         'stock_inicial': 'Stock inicial', 'entradas_compras': 'Entradas (compras)', 'salidas_ventas': 'Salidas (ventas)',
-        'mermas': 'Mermas', 'ajuste_conteo': 'Ajuste por conteo', 'stock_actual_teorico': 'Stock al cierre',
+        'ajuste_conteo': 'Ajuste por conteo', 'stock_actual_teorico': 'Stock al cierre',
         'stock_minimo': 'Stock mínimo', 'estado_reposicion': 'Estado'}),
         hide_index=True, use_container_width=True)
 

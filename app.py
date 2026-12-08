@@ -84,7 +84,7 @@ with st.sidebar:
     orden_base = [
         'Dashboard',
         'Ventas',
-        'Compras & Gastos',
+        'Compras',
         'Recetas',
         'Inventario',
         'Proveedores',
@@ -103,7 +103,7 @@ with st.sidebar:
         'Dashboard': ':material/dashboard:',
         'Exportación': ':material/download:',
         'Ventas': ':material/receipt_long:',
-        'Compras & Gastos': ':material/shopping_cart:',
+        'Compras': ':material/shopping_cart:',
         'Recetas': ':material/menu_book:',
         'Inventario': ':material/inventory_2:',
         'Proveedores': ':material/local_shipping:',
@@ -160,9 +160,9 @@ elif page == 'Ventas':
     require_auth()
     from views.reportes import sales_view as _render
     _render(v, start, end)
-elif page == 'Compras & Gastos':
+elif page == 'Compras':
     require_auth()
-    _encabezado('Compras & Gastos', 'Compras del período, cuentas por pagar y recepciones con diferencias.',
+    _encabezado('Compras', 'Compras del período, cuentas por pagar y recepciones con diferencias.',
                 'compras', 'compras')
     from views.indicadores import render_compras
     from views.editar import render_boletas

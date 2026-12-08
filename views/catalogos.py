@@ -61,13 +61,11 @@ def render_configuracion() -> None:
     heading('Configuración', 'Medios de pago, envases y el informe del Dashboard.')
     _aviso()
     token = get_access_token()
-    t1, t2, t3 = st.tabs(['Medios de pago', 'Envases y unidades', 'Dashboard'])
-    with t1:
-        _medios(token)
-    with t2:
-        _envases(token)
-    with t3:
-        _dashboard(token)
+    tabs = st.tabs(['Medios de pago', 'Envases y unidades', 'Dashboard'], key='tabs_config', on_change='rerun')
+    for tab, dibujar in zip(tabs, (_medios, _envases, _dashboard)):
+        if tab.open is not False:  # solo la pestaña abierta (None = sin estado: todas)
+            with tab:
+                dibujar(token)
 
 
 def _dashboard(token: str) -> None:

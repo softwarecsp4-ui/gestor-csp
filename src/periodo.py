@@ -60,37 +60,50 @@ def _boton_actualizar(col, key: str) -> None:
                 on_click=_actualizar)
 
 
+def _etiqueta(texto: str) -> None:
+    st.markdown(f'<div class="csp-barra-label">{texto}</div>', unsafe_allow_html=True)
+
+
+def _rango(texto: str) -> None:
+    st.markdown(f'<div class="csp-barra-rango">{texto}</div>', unsafe_allow_html=True)
+
+
 def barra(clave: str, periodo: bool = True) -> tuple[date, date]:
-    """Dibuja la barra y devuelve el período vigente. `clave` distingue la página (claves de widgets)."""
+    """Dibuja la barra y devuelve el período vigente. `clave` distingue la página (claves de widgets).
+    Siempre la misma franja: etiqueta · selector · rango (centrado a la altura del selector) · actualizar."""
     ss = st.session_state
-    if not periodo:
-        _, c_act = st.columns([12, 2], vertical_alignment='center')
-        _boton_actualizar(c_act, f'actualizar_{clave}')
-        return actual()
+    with st.container(key=f'csp_barra_{clave}'):
+        izq, der = st.columns([12, 1], vertical_alignment='center')
+        if not periodo:                              # sin período: solo el botón de actualizar
+            _boton_actualizar(der, f'actualizar_{clave}')
+            return actual()
 
-    # lo guardado manda: se copia a los controles antes de dibujarlos (al volver de otra página
-    # Streamlit puede conservar en ellos un valor viejo)
-    ini, fin = rango(POR_DEFECTO)
-    ss[_W_OP] = ss.get(_OP) or POR_DEFECTO
-    ss[_W_DESDE] = ss.get(_DESDE) or ini
-    ss[_W_HASTA] = ss.get(_HASTA) or fin
+        # lo guardado manda: se copia a los controles antes de dibujarlos (al volver de otra página
+        # Streamlit puede conservar en ellos un valor viejo)
+        ini, fin = rango(POR_DEFECTO)
+        ss[_W_OP] = ss.get(_OP) or POR_DEFECTO
+        ss[_W_DESDE] = ss.get(_DESDE) or ini
+        ss[_W_HASTA] = ss.get(_HASTA) or fin
+        personalizado = ss[_W_OP] == 'Personalizado'
 
-    personalizado = ss[_W_OP] == 'Personalizado'
-    anchos = [3, 2, 2, 5, 2] if personalizado else [3, 7, 2]
-    cols = st.columns(anchos, vertical_alignment='bottom')
-    cols[0].selectbox('Período', OPCIONES, key=_W_OP, on_change=_guardar, args=(_W_OP, _OP))
-    if personalizado:
-        hoy = date.today()
-        cols[1].date_input('Desde', key=_W_DESDE, min_value=MINIMO, max_value=hoy, format='DD-MM-YYYY',
-                           on_change=_guardar, args=(_W_DESDE, _DESDE))
-        cols[2].date_input('Hasta', key=_W_HASTA, min_value=MINIMO, max_value=hoy, format='DD-MM-YYYY',
-                           on_change=_guardar, args=(_W_HASTA, _HASTA))
-    _boton_actualizar(cols[-1], f'actualizar_{clave}')
+        with izq, st.container(horizontal=True, vertical_alignment='center'):
+            _etiqueta('Período')
+            st.selectbox('Período', OPCIONES, key=_W_OP, on_change=_guardar, args=(_W_OP, _OP),
+                         label_visibility='collapsed', width=210)
+            if personalizado:
+                hoy = date.today()
+                _etiqueta('Desde')
+                st.date_input('Desde', key=_W_DESDE, min_value=MINIMO, max_value=hoy, format='DD-MM-YYYY',
+                              on_change=_guardar, args=(_W_DESDE, _DESDE), label_visibility='collapsed', width=160)
+                _etiqueta('Hasta')
+                st.date_input('Hasta', key=_W_HASTA, min_value=MINIMO, max_value=hoy, format='DD-MM-YYYY',
+                              on_change=_guardar, args=(_W_HASTA, _HASTA), label_visibility='collapsed', width=160)
+            inicio, fin = actual()
+            if not personalizado:
+                _rango(f'{inicio.strftime("%d-%m-%Y")} al {fin.strftime("%d-%m-%Y")}')
+        _boton_actualizar(der, f'actualizar_{clave}')
 
-    inicio, fin = actual()
     if inicio > fin:
         st.error('La fecha "Desde" no puede ser posterior a "Hasta".')
         st.stop()
-    if not personalizado:
-        cols[1].caption(f'{inicio.strftime("%d-%m-%Y")} al {fin.strftime("%d-%m-%Y")}')
     return inicio, fin

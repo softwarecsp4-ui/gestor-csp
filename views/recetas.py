@@ -49,13 +49,16 @@ def render(start: date, end: date) -> None:
     start, end = barra('recetas')
     if get_current_user().get('rol') in ROLES:
         n, inicial = st.session_state.get('recetas_tabs', (0, None))
-        t_platos, t_cargar = st.tabs(['Platos', 'Cargar recetas'], key=f'recetas_tabs_{n}', default=inicial)
-        with t_cargar:
-            _cargar(get_access_token())
+        t_platos, t_cargar = st.tabs(['Platos', 'Cargar recetas'], key=f'recetas_tabs_{n}', default=inicial,
+                                     on_change='rerun')
+        if t_cargar.open is not False:
+            with t_cargar:
+                _cargar(get_access_token())
     else:
         t_platos = st.container()
-    with t_platos:
-        _platos(get_access_token(), start, end)
+    if getattr(t_platos, 'open', None) is not False:
+        with t_platos:
+            _platos(get_access_token(), start, end)
 
 
 # ================================================================ platos

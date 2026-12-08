@@ -11,10 +11,16 @@ from src.auth import (
     require_role,
 )
 from src.data import ROOT, supabase_data
-from src.db import SupabaseError
+from src.db import SupabaseError, medicion_iniciar, medicion_resultado
+import logging
+import time
 from src.kpis import period
 from src.periodo import actual as periodo_actual, barra
 from src.ui import heading
+
+_t0 = time.perf_counter()
+medicion_iniciar()
+_log = logging.getLogger('gestor_csp')
 
 st.set_page_config(
     page_title='Gestor CSP',
@@ -160,11 +166,13 @@ elif page == 'Compras & Gastos':
                 'compras', 'compras')
     from views.indicadores import render_compras
     from views.editar import render_boletas
-    tab_resumen, tab_boletas = st.tabs(['Resumen', 'Boletas'])
-    with tab_resumen:
-        render_compras(start, end)
-    with tab_boletas:
-        render_boletas()
+    tab_resumen, tab_boletas = st.tabs(['Resumen', 'Boletas'], key='tabs_compras', on_change='rerun')
+    if tab_resumen.open is not False:
+        with tab_resumen:
+            render_compras(start, end)
+    if tab_boletas.open is not False:
+        with tab_boletas:
+            render_boletas()
 elif page == 'Inventario':
     require_auth()
     _encabezado('Inventario', 'Stock de hoy calculado por el sistema: último ajuste + compras recibidas − ventas.',
@@ -172,15 +180,11 @@ elif page == 'Inventario':
     from views.indicadores import render_stock
     from views.catalogos import render_categorias, render_equivalencias
     from views.editar import render_ingredientes
-    tab_stock, tab_ing, tab_cat, tab_eq = st.tabs(['Stock', 'Ingredientes', 'Categorías', 'Equivalencias'])
-    with tab_stock:
-        render_stock()
-    with tab_ing:
-        render_ingredientes()
-    with tab_cat:
-        render_categorias()
-    with tab_eq:
-        render_equivalencias()
+    tabs = st.tabs(['Stock', 'Ingredientes', 'Categorías', 'Equivalencias'], key='tabs_inventario', on_change='rerun')
+    for tab, dibujar in zip(tabs, (render_stock, render_ingredientes, render_categorias, render_equivalencias)):
+        if tab.open is not False:
+            with tab:
+                dibujar()
 elif page == 'Recetas':
     require_auth()
     from views.recetas import render as render_recetas
@@ -190,11 +194,13 @@ elif page == 'Proveedores':
     _encabezado('Proveedores', 'Compras del período y deuda por proveedor.', 'proveedores', 'proveedores')
     from views.indicadores import render_proveedores as render_resumen_proveedores
     from views.editar import render_proveedores
-    tab_resumen, tab_admin = st.tabs(['Resumen', 'Administrar'])
-    with tab_resumen:
-        render_resumen_proveedores(start, end)
-    with tab_admin:
-        render_proveedores()
+    tab_resumen, tab_admin = st.tabs(['Resumen', 'Administrar'], key='tabs_proveedores', on_change='rerun')
+    if tab_resumen.open is not False:
+        with tab_resumen:
+            render_resumen_proveedores(start, end)
+    if tab_admin.open is not False:
+        with tab_admin:
+            render_proveedores()
 elif page == 'Exportación':
     require_role(['Gerente', 'Administrador'])
     from views.exportacion import render as _render
@@ -209,3 +215,8 @@ elif page == 'Usuarios':
     _render()
 
 st.markdown('<div class="csp-footer">Con Sabor Peruano · Gestor CSP · Todos los montos están expresados en pesos chilenos (CLP).</div>', unsafe_allow_html=True)
+
+# Medición de rendimiento (solo en la consola del servidor; el usuario no la ve)
+_n, _seg = medicion_resultado()
+_log.warning('[tiempo] %s: %.2f s en total · %d consultas a Supabase (%.2f s)',
+             page, time.perf_counter() - _t0, _n, _seg)

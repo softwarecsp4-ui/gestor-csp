@@ -168,12 +168,16 @@ def render():
     activos = df.loc[df.activo.astype(bool)]
     st.caption(f'{len(activos)} cuentas activas · ' +
                ' · '.join(f'{r}: {(activos.rol == r).sum()}' for r in ROLES))
-    tab_lista, tab_crear, tab_editar = st.tabs(['Usuarios', 'Crear usuario', 'Editar usuario'])
-    with tab_lista:
-        _tabla(df)
-        st.caption('Solo se pueden eliminar cuentas sin historial; las demás se desactivan para conservar el registro.')
-    with tab_crear:
-        section('Nueva cuenta', 'La persona ingresará con su RUT y la contraseña que le entregues.')
-        _crear(token, yo)
-    with tab_editar:
-        _editar(token, yo, df)
+    tab_lista, tab_crear, tab_editar = st.tabs(['Usuarios', 'Crear usuario', 'Editar usuario'],
+                                               key='tabs_usuarios', on_change='rerun')
+    if tab_lista.open is not False:
+        with tab_lista:
+            _tabla(df)
+            st.caption('Solo se pueden eliminar cuentas sin historial; las demás se desactivan para conservar el registro.')
+    if tab_crear.open is not False:
+        with tab_crear:
+            section('Nueva cuenta', 'La persona ingresará con su RUT y la contraseña que le entregues.')
+            _crear(token, yo)
+    if tab_editar.open is not False:
+        with tab_editar:
+            _editar(token, yo, df)

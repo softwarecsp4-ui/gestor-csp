@@ -7,7 +7,9 @@ Sin estado compartido: cada llamada recibe el token de la sesión del usuario
 """
 from __future__ import annotations
 
+import threading
 import time
+from http.cookiejar import DefaultCookiePolicy
 
 import pandas as pd
 import requests
@@ -16,6 +18,43 @@ from src import config
 
 TIMEOUT = 30
 PAGE = 1000
+
+
+# ---------------------------------------------------------------- HTTP
+# Una conexión reutilizable por hilo (keep-alive): evita repetir la negociación TLS
+# con Supabase en cada consulta. No guarda cookies ni encabezados entre llamadas:
+# cada llamada sigue enviando su propio token, así una sesión nunca usa el de otra.
+_hilo = threading.local()
+
+
+def _http() -> requests.Session:
+    sesion = getattr(_hilo, 'sesion', None)
+    if sesion is None:
+        sesion = requests.Session()
+        sesion.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+        _hilo.sesion = sesion
+    return sesion
+
+
+def _req(metodo: str, url: str, **kw) -> requests.Response:
+    t0 = time.perf_counter()
+    try:
+        return _http().request(metodo, url, **kw)
+    finally:
+        m = getattr(_hilo, 'medicion', None)
+        if m is not None:
+            m[0] += 1
+            m[1] += time.perf_counter() - t0
+
+
+def medicion_iniciar() -> None:
+    """Empieza a contar las consultas de esta ejecución de la página (n.º y segundos)."""
+    _hilo.medicion = [0, 0.0]
+
+
+def medicion_resultado() -> tuple[int, float]:
+    m = getattr(_hilo, 'medicion', None) or [0, 0.0]
+    return m[0], m[1]
 
 
 class SupabaseError(RuntimeError):
@@ -48,7 +87,7 @@ def _error(r: requests.Response, contexto: str) -> SupabaseError:
 def sign_in(email: str, password: str) -> dict:
     """Devuelve la sesión de Supabase Auth: access_token, refresh_token, expires_at, user."""
     cfg = _cfg()
-    r = requests.post(f'{cfg.url}/auth/v1/token', params={'grant_type': 'password'},
+    r = _req('POST', f'{cfg.url}/auth/v1/token', params={'grant_type': 'password'},
                       headers={'apikey': cfg.anon_key},
                       json={'email': email, 'password': password}, timeout=TIMEOUT)
     if r.status_code in (400, 401):
@@ -60,7 +99,7 @@ def sign_in(email: str, password: str) -> dict:
 
 def refresh(refresh_token: str) -> dict:
     cfg = _cfg()
-    r = requests.post(f'{cfg.url}/auth/v1/token', params={'grant_type': 'refresh_token'},
+    r = _req('POST', f'{cfg.url}/auth/v1/token', params={'grant_type': 'refresh_token'},
                       headers={'apikey': cfg.anon_key},
                       json={'refresh_token': refresh_token}, timeout=TIMEOUT)
     if not r.ok:
@@ -71,7 +110,7 @@ def refresh(refresh_token: str) -> dict:
 def sign_out(access_token: str) -> None:
     cfg = _cfg()
     try:
-        requests.post(f'{cfg.url}/auth/v1/logout',
+        _req('POST', f'{cfg.url}/auth/v1/logout',
                       headers={'apikey': cfg.anon_key, 'Authorization': f'Bearer {access_token}'},
                       timeout=10)
     except requests.RequestException:
@@ -99,7 +138,7 @@ def rpc_service(function: str, params: dict):
     if not cfg.service_role_key:
         raise SupabaseError('Falta SUPABASE_SERVICE_ROLE_KEY en la configuración.')
     key = cfg.service_role_key
-    r = requests.post(f'{cfg.url}/rest/v1/rpc/{function}', json=params, timeout=TIMEOUT,
+    r = _req('POST', f'{cfg.url}/rest/v1/rpc/{function}', json=params, timeout=TIMEOUT,
                       headers={'apikey': key, 'Authorization': f'Bearer {key}'})
     if not r.ok:
         raise _error(r, f'Error en {function}')
@@ -109,7 +148,7 @@ def rpc_service(function: str, params: dict):
 def rpc(token: str, function: str, params: dict):
     """Llama una función SQL con la sesión del usuario (aplica sus permisos)."""
     cfg = _cfg()
-    r = requests.post(f'{cfg.url}/rest/v1/rpc/{function}', json=params, timeout=TIMEOUT,
+    r = _req('POST', f'{cfg.url}/rest/v1/rpc/{function}', json=params, timeout=TIMEOUT,
                       headers=_headers(token))
     if not r.ok:
         raise _error(r, f'Error en {function}')
@@ -131,7 +170,7 @@ def select(token: str, table: str, columns: list[str], order: str | None = None,
     start = 0
     while True:
         fin = start + (limit if limit is not None else PAGE) - 1
-        r = requests.get(f'{cfg.url}/rest/v1/{table}', params=params, timeout=TIMEOUT,
+        r = _req('GET', f'{cfg.url}/rest/v1/{table}', params=params, timeout=TIMEOUT,
                          headers=_headers(token, {'Range-Unit': 'items', 'Range': f'{start}-{fin}'}))
         if not r.ok:
             raise _error(r, f'No se pudo leer {table}')
@@ -149,7 +188,7 @@ def select(token: str, table: str, columns: list[str], order: str | None = None,
 def update(token: str, table: str, filters: dict[str, str], data: dict) -> list[dict]:
     """PATCH con la sesión del usuario (RLS y triggers deciden si se permite)."""
     cfg = _cfg()
-    r = requests.patch(f'{cfg.url}/rest/v1/{table}', params=filters, json=data, timeout=TIMEOUT,
+    r = _req('PATCH', f'{cfg.url}/rest/v1/{table}', params=filters, json=data, timeout=TIMEOUT,
                        headers=_headers(token, {'Prefer': 'return=representation'}))
     if not r.ok:
         raise _error(r, f'No se pudo actualizar {table}')
@@ -162,7 +201,7 @@ def update(token: str, table: str, filters: dict[str, str], data: dict) -> list[
 def insert(token: str, table: str, rows: dict | list[dict]) -> list[dict]:
     """POST con la sesión del usuario; devuelve las filas creadas (con sus valores por defecto)."""
     cfg = _cfg()
-    r = requests.post(f'{cfg.url}/rest/v1/{table}', json=rows, timeout=TIMEOUT,
+    r = _req('POST', f'{cfg.url}/rest/v1/{table}', json=rows, timeout=TIMEOUT,
                       headers=_headers(token, {'Prefer': 'return=representation'}))
     if not r.ok:
         raise _error(r, f'No se pudo guardar en {table}')
@@ -174,7 +213,7 @@ def delete(token: str, table: str, filters: dict[str, str]) -> list[dict]:
     if not filters:
         raise ValueError('delete() exige filtros')
     cfg = _cfg()
-    r = requests.delete(f'{cfg.url}/rest/v1/{table}', params=filters, timeout=TIMEOUT,
+    r = _req('DELETE', f'{cfg.url}/rest/v1/{table}', params=filters, timeout=TIMEOUT,
                         headers=_headers(token, {'Prefer': 'return=representation'}))
     if not r.ok:
         raise _error(r, f'No se pudo eliminar de {table}')
@@ -199,7 +238,7 @@ def _service_headers(extra: dict | None = None) -> tuple[str, dict]:
 
 def insert_service(table: str, row: dict) -> dict:
     url, h = _service_headers({'Prefer': 'return=representation'})
-    r = requests.post(f'{url}/rest/v1/{table}', json=row, headers=h, timeout=TIMEOUT)
+    r = _req('POST', f'{url}/rest/v1/{table}', json=row, headers=h, timeout=TIMEOUT)
     if not r.ok:
         raise _error(r, f'No se pudo guardar en {table}')
     return r.json()[0]
@@ -207,7 +246,7 @@ def insert_service(table: str, row: dict) -> dict:
 
 def update_service(table: str, filters: dict[str, str], data: dict) -> None:
     url, h = _service_headers({'Prefer': 'return=minimal'})
-    r = requests.patch(f'{url}/rest/v1/{table}', params=filters, json=data, headers=h, timeout=TIMEOUT)
+    r = _req('PATCH', f'{url}/rest/v1/{table}', params=filters, json=data, headers=h, timeout=TIMEOUT)
     if not r.ok:
         raise _error(r, f'No se pudo actualizar {table}')
 
@@ -215,7 +254,7 @@ def update_service(table: str, filters: dict[str, str], data: dict) -> None:
 def admin_create_user(email: str, password: str) -> str:
     """Crea la cuenta en Supabase Auth con el correo ya confirmado (no envía correos). Devuelve el id."""
     url, h = _service_headers()
-    r = requests.post(f'{url}/auth/v1/admin/users', headers=h, timeout=TIMEOUT,
+    r = _req('POST', f'{url}/auth/v1/admin/users', headers=h, timeout=TIMEOUT,
                       json={'email': email, 'password': password, 'email_confirm': True})
     if not r.ok:
         raise _error(r, 'No se pudo crear la cuenta')
@@ -227,13 +266,13 @@ def admin_update_user(user_id: str, data: dict) -> None:
     url, h = _service_headers()
     if 'email' in data:
         data = {**data, 'email_confirm': True}
-    r = requests.put(f'{url}/auth/v1/admin/users/{user_id}', json=data, headers=h, timeout=TIMEOUT)
+    r = _req('PUT', f'{url}/auth/v1/admin/users/{user_id}', json=data, headers=h, timeout=TIMEOUT)
     if not r.ok:
         raise _error(r, 'No se pudo actualizar la cuenta')
 
 
 def admin_delete_user(user_id: str) -> None:
     url, h = _service_headers()
-    r = requests.delete(f'{url}/auth/v1/admin/users/{user_id}', headers=h, timeout=TIMEOUT)
+    r = _req('DELETE', f'{url}/auth/v1/admin/users/{user_id}', headers=h, timeout=TIMEOUT)
     if not r.ok:
         raise _error(r, 'No se pudo eliminar la cuenta')

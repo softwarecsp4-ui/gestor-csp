@@ -100,5 +100,6 @@ gráficos están en `Documentos de proyecto/Guia Data Studio.md`.
 
 1. Subir el repositorio a GitHub (sin `.venv` ni `secrets.toml`).
 2. En https://share.streamlit.io/ crear la app con el repositorio, la rama `main` y el archivo `app.py`.
+   En *Advanced settings* elegir **Python 3.12** (las pruebas se hicieron con Streamlit 1.67).
 3. Cargar las claves en *Advanced settings → Secrets* (sección 3).
 4. Los datos reales del restaurante viven en Supabase: **no** se suben archivos de datos a GitHub.

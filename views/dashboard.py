@@ -12,7 +12,7 @@ from src import catalogos as C, db
 from src.auth import get_access_token, get_current_user
 from src.ui import heading, vacio
 
-ALTO = 900
+ALTO = 1350                                     # la página más alta del informe ("Costos y pérdidas") mide ~1310 px
 
 
 def render() -> None:

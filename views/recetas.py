@@ -10,7 +10,7 @@ import streamlit as st
 from src import db, recetas as R
 from src.auth import get_access_token, get_current_user
 from src.periodo import barra
-from src.ui import cards, heading, section
+from src.ui import cards, heading, section, subtitulo, vacio
 
 ROLES = ('Gerente', 'Administrador')
 TIPO = {'PLATO': 'Plato', 'REVENTA': 'Reventa', 'SIN_COSTEO': 'Sin costeo'}
@@ -35,12 +35,21 @@ def _falta_migracion(e: Exception) -> bool:
 
 
 def render(start: date, end: date) -> None:
-    heading('Recetas', 'Costo, food cost y porciones que alcanzan con el stock de cada producto de la carta.')
+    def importar():
+        if st.button('Importar', key='importar_desde_recetas', icon=':material/upload_file:'):
+            # Cambiar la clave vuelve a crear las pestañas con "Cargar recetas" abierta
+            n, _ = st.session_state.get('recetas_tabs', (0, None))
+            st.session_state.recetas_tabs = (n + 1, 'Cargar recetas')
+            st.rerun()
+    heading('Recetas', 'Costo, food cost y porciones que alcanzan con el stock de cada producto de la carta.',
+            importar if get_current_user().get('rol') in ROLES else None)
     st.session_state['_recetas_slot'] = slot = st.empty()
     if aviso := st.session_state.pop('recetas_aviso', None):
         (slot.success if aviso[0] == 'ok' else slot.error)(aviso[1])
+    start, end = barra('recetas')
     if get_current_user().get('rol') in ROLES:
-        t_platos, t_cargar = st.tabs(['Platos', 'Cargar recetas'])
+        n, inicial = st.session_state.get('recetas_tabs', (0, None))
+        t_platos, t_cargar = st.tabs(['Platos', 'Cargar recetas'], key=f'recetas_tabs_{n}', default=inicial)
         with t_cargar:
             _cargar(get_access_token())
     else:
@@ -51,9 +60,8 @@ def render(start: date, end: date) -> None:
 
 # ================================================================ platos
 def _platos(token: str, start: date, end: date) -> None:
-    inicio, fin = barra('recetas')
     try:
-        df = R.tabla_carta(token, inicio, fin)
+        df = R.tabla_carta(token, start, end)
         meta = R.meta_food_cost(token)
     except db.SupabaseError as e:
         if _falta_migracion(e):
@@ -62,7 +70,7 @@ def _platos(token: str, start: date, end: date) -> None:
             st.error(f'No se pudieron leer las recetas. {e}')
         return
     if df.empty:
-        st.info('Aún no hay carta: impórtala desde FUDO en Importación de datos → Desde FUDO.')
+        vacio('Aún no hay carta: impórtala desde FUDO en Importación de datos → Desde FUDO.')
         return
 
     activos = df[df.activo.astype(bool)]
@@ -84,6 +92,7 @@ def _platos(token: str, start: date, end: date) -> None:
          'stock'),
     ])
 
+    section('Productos de la carta', 'Busca un producto o filtra por categoría o estado.')
     c1, c2, c3 = st.columns([3, 2, 3])
     buscar = c1.text_input('Buscar producto', key='recetas_buscar', placeholder='Ej. lomo')
     cats = ['Todas'] + sorted(activos.categoria.dropna().unique())
@@ -105,13 +114,16 @@ def _platos(token: str, start: date, end: date) -> None:
     st.dataframe(pd.DataFrame({
         'Categoría': v.categoria, 'Producto': v.nombre, 'Tipo': v.tipo.map(TIPO),
         'Precio': v.precio_venta.map(_clp), 'Costo': v.costo.map(_clp),
-        'Food cost': v.food_cost.round(1), 'Margen': v.margen.map(_clp),
-        'Porciones': v.porciones, 'Limita': v.ingrediente_limitante.where(v.porciones.notna()),
+        'Food cost': v.food_cost.map(lambda x: '-' if pd.isna(x) else f'{x:.1f} %'.replace('.', ',')),
+        'Margen': v.margen.map(_clp),
+        'Porciones': v.porciones.map(lambda x: '-' if pd.isna(x) else f'{int(x)}'),
+        'Limita': v.ingrediente_limitante.where(v.porciones.notna()).fillna('-'),
         'Vendidos': v.vendidos, 'Estado': v.estado}),
         hide_index=True, use_container_width=True, height=420,
-        column_config={'Food cost': st.column_config.NumberColumn('Food cost', format='%.1f %%'),
-                       'Porciones': st.column_config.NumberColumn('Porciones', format='%d',
-                                                                  help='Cuántas alcanzan con el stock actual.'),
+        column_config={'Food cost': st.column_config.TextColumn('Food cost', help='Costo ÷ precio neto. Meta: '
+                                                                f'{meta:g} % o menos.'.replace('.', ',')),
+                       'Porciones': st.column_config.TextColumn('Porciones',
+                                                                help='Cuántas alcanzan con el stock actual.'),
                        'Vendidos': st.column_config.NumberColumn('Vendidos', format='%g',
                                                                  help='Unidades vendidas en el período.')})
     if (v.estado == 'Falta costo').any():
@@ -130,7 +142,7 @@ def _platos(token: str, start: date, end: date) -> None:
         st.error(f'No se pudo leer la receta. {e}')
         return
     if d.empty:
-        st.info('Este plato aún no tiene ingredientes.')
+        vacio('Este plato aún no tiene ingredientes.')
         return
     st.dataframe(pd.DataFrame({
         'Ingrediente': d.nombre + d.es_elaborado.map(lambda x: ' (preparación)' if x else ''),
@@ -149,7 +161,7 @@ def _cargar(token: str) -> None:
         st.error(f'No se pudieron leer los datos de referencia. {e}')
         return
     if d.platos.empty:
-        st.info('Aún no hay platos en la carta: impórtala desde FUDO en Importación de datos → Desde FUDO.')
+        vacio('Aún no hay platos en la carta: impórtala desde FUDO en Importación de datos → Desde FUDO.')
         return
     ver = st.session_state.get('recetas_version', 0)
 
@@ -206,7 +218,7 @@ def _vista_previa(token: str, nombre: str, lec: R.Lectura, con: set[str]) -> Non
         ('Ingredientes nuevos', len(lec.ingredientes), 'Se crean al cargar', '', 'chart'),
     ])
     if lec.platos:
-        st.markdown('**Platos**')
+        subtitulo('Platos')
         st.dataframe(pd.DataFrame({
             'Categoría': [x['categoria'] for x in lec.platos], 'Plato': [x['nombre'] for x in lec.platos],
             'Ingredientes': [', '.join(f"{l['nombre']} {_cant(l['cantidad'])} {l['cod_unidad']}" for l in x['lineas'])
@@ -214,7 +226,7 @@ def _vista_previa(token: str, nombre: str, lec: R.Lectura, con: set[str]) -> Non
             'Receta': ['Reemplaza la anterior' if x['cod_receta'] in con else 'Nueva' for x in lec.platos]}),
             hide_index=True, use_container_width=True)
     if lec.preparaciones:
-        st.markdown('**Preparaciones**')
+        subtitulo('Preparaciones')
         st.dataframe(pd.DataFrame({
             'Preparación': [x['nombre'] for x in lec.preparaciones],
             'Rinde': [f"{_cant(x['rendimiento'])} {x['cod_unidad']}" if x.get('rendimiento') else '-' for x in lec.preparaciones],

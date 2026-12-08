@@ -16,7 +16,7 @@ import streamlit as st
 
 from src import db, importador, plantillas as P
 from src.auth import get_access_token, require_role
-from src.ui import heading, section
+from src.ui import heading, section, subtitulo, vacio
 
 ROLES_CARGA = ['Gerente', 'Administrador']
 MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -167,7 +167,7 @@ def _boleta(listas: P.Listas, extra: dict) -> None:
         total_doc = c2.number_input('Total del documento', min_value=0.0, value=None, step=1.0, format='%.0f',
                                     key=k('total'), placeholder='Opcional',
                                     help='El total impreso en la boleta/factura, para compararlo con lo calculado.')
-        st.markdown('**Productos de la boleta**')
+        subtitulo('Productos de la boleta')
         st.caption(AYUDA_GRILLA)
         columnas = ['ingrediente', 'cod_unidad', 'cantidad_facturada', 'precio_unitario',
                     'cantidad_recibida', 'observacion']
@@ -286,7 +286,7 @@ def _historial(token: str) -> None:
         st.error(f'No se pudo leer el historial. {e}')
         return
     if cargas.empty:
-        st.info('Aún no hay cargas.')
+        vacio('Aún no hay cargas.')
         return
     vista = pd.DataFrame({
         'N°': cargas.id_carga, 'Fecha': cargas.creado_en.dt.strftime('%d-%m-%Y %H:%M'),
@@ -296,7 +296,7 @@ def _historial(token: str) -> None:
     reversibles = cargas.loc[(cargas.estado == 'COMPLETADA') & cargas.tipo_planilla.isin(REVERSIBLES)]
     if reversibles.empty:
         return
-    st.markdown('**Revertir una carga**')
+    subtitulo('Revertir una carga')
     c1, c2 = st.columns([2, 1])
     id_carga = c1.selectbox('Carga', reversibles.id_carga, key='importar_revertir_sel',
                             format_func=lambda i: f"N° {i} · {reversibles.set_index('id_carga').nombre_archivo[i]}")
@@ -367,7 +367,9 @@ def render():
     st.session_state['_importar_slot'] = slot = st.empty()
     if aviso := st.session_state.pop('importar_aviso', None):
         (slot.success if aviso[0] == 'ok' else slot.error)(aviso[1])
-    nueva, fudo, anteriores = st.tabs(['Nueva carga', 'Desde FUDO', 'Cargas anteriores'])
+    n, inicial = st.session_state.get('importar_tabs', (0, None))
+    nueva, fudo, anteriores = st.tabs(['Nueva carga', 'Desde FUDO', 'Cargas anteriores'],
+                                      key=f'importar_tabs_{n}', default=inicial)
     with anteriores:
         _historial(token)
     with nueva:
@@ -394,7 +396,7 @@ def _nueva_carga(token: str) -> None:
         placeholder='Elige uno o varios módulos',
         help='Se arma una sola plantilla con una hoja por módulo.')
     if not modulos:
-        st.info('Elige uno o varios módulos para armar la plantilla.')
+        vacio('Elige uno o varios módulos para armar la plantilla.')
         return
     orden = [m for m in P.MODULOS if m in modulos]
 
@@ -419,7 +421,7 @@ def _nueva_carga(token: str) -> None:
     section('3 · Vista previa', 'Revisa que todo esté en orden antes de descargar o cargar.')
     datos, norm, errores = _vista_previa(orden, listas)
     if not datos:
-        st.info('Aún no hay datos en la planilla.')
+        vacio('Aún no hay datos en la planilla.')
         return
     filas = sum(len(d) for d in datos.values())
     if errores:
@@ -453,9 +455,14 @@ def _nombre_archivo(modulos: list[str], vacia: bool = False) -> str:
     return f"{'plantilla' if vacia else 'carga'}_{partes}_{date.today():%Y%m%d}.xlsx"
 
 
-def ir_a_importar(modulo: str, key: str) -> None:
-    """Botón para los módulos: lleva a Importación con ese módulo marcado."""
+def ir_a_importar(modulo: str | None, key: str, pestana: str | None = None) -> None:
+    """Botón para los módulos: lleva a Importación con ese módulo marcado
+    (o directo a una pestaña, p. ej. 'Desde FUDO' para las ventas)."""
     if st.button('Importar', key=key, icon=':material/upload_file:'):
-        st.session_state.importar_modulos = [modulo]
+        if modulo:
+            st.session_state.importar_modulos = [modulo]
+        if pestana:
+            n, _ = st.session_state.get('importar_tabs', (0, None))
+            st.session_state.importar_tabs = (n + 1, pestana)
         st.session_state.nav_page = 'Importación de datos'
         st.rerun()

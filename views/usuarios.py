@@ -6,7 +6,7 @@ import streamlit as st
 
 from src import db, usuarios as svc
 from src.auth import ROLES, get_access_token, get_current_user, require_role
-from src.ui import heading, section
+from src.ui import heading, section, subtitulo
 
 _DESC_ROL = {
     'Gerente': 'Todo, incluida la gestión de usuarios.',
@@ -98,7 +98,7 @@ def _editar(token, yo, df):
 
     c1, c2 = st.columns(2)
     with c1, st.form(f'correo_{u.id}'):
-        st.markdown('**Cambiar correo**')
+        subtitulo('Cambiar correo')
         nuevo = st.text_input('Correo nuevo', value=u.correo)
         if st.form_submit_button('Cambiar correo'):
             try:
@@ -110,7 +110,7 @@ def _editar(token, yo, df):
                     st.session_state.auth_user['correo'] = nuevo.strip().lower()
                 _ok('Correo actualizado.')
     with c2, st.form(f'password_{u.id}'):
-        st.markdown('**Restablecer contraseña**')
+        subtitulo('Restablecer contraseña')
         pwd = st.text_input('Contraseña nueva (opcional)', type='password',
                             help='Si la dejas vacía, se genera una.')
         if st.form_submit_button('Restablecer contraseña'):
@@ -127,7 +127,7 @@ def _editar(token, yo, df):
 
 
 def _eliminar(token, yo, u, es_yo):
-    st.markdown('**Eliminar cuenta**')
+    subtitulo('Eliminar cuenta')
     if es_yo:
         st.caption('No puedes eliminar tu propia cuenta.')
         return

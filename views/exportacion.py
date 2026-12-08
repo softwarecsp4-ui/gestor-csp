@@ -8,7 +8,7 @@ import streamlit as st
 
 from src import db, exportacion as X
 from src.auth import get_access_token, get_current_user, require_role
-from src.ui import heading, section
+from src.ui import heading, section, vacio
 
 ROLES = ['Gerente', 'Administrador']
 MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -43,7 +43,7 @@ def render() -> None:
 
     s: X.Salida | None = st.session_state.get('exp_salida')
     if s is None:
-        st.info('Elige el período y pulsa "Generar planilla".')
+        vacio('Elige el período y pulsa "Generar planilla".')
         return
     if (s.desde, s.hasta) != (desde, hasta):
         st.warning(f'La vista previa es del período {s.desde:%d-%m-%Y} a {s.hasta:%d-%m-%Y}. '
@@ -67,7 +67,7 @@ def render() -> None:
 
     section('Ventas por canal y medio de pago')
     if s.ventas.empty:
-        st.info('Sin ventas en el período. Las ventas se cargan desde FUDO (Paso 3).')
+        vacio('Sin ventas en el período. Las ventas se cargan en Importación de datos → Desde FUDO.')
     else:
         st.dataframe(s.ventas.assign(monto=s.ventas.monto.map(_clp)).rename(columns={
             'canal': 'Canal / Origen', 'medio_pago': 'Medio de pago', 'transacciones': 'Transacciones', 'monto': 'Monto'}),

@@ -15,7 +15,7 @@ import streamlit as st
 
 from src import catalogos as C, db, edicion as E, plantillas as P
 from src.auth import get_access_token, get_current_user
-from src.ui import section
+from src.ui import section, vacio
 
 ROLES = ('Gerente', 'Administrador')
 TIPOS = {v: k for k, v in P.TIPOS_DOCUMENTO.items()}          # código → etiqueta
@@ -90,7 +90,7 @@ def render_boletas() -> None:
         st.error(f'No se pudieron leer las compras. {e}')
         return
     if compras.empty:
-        st.info('Aún no hay compras registradas.')
+        vacio('Aún no hay compras registradas.')
         return
     st.caption('Elige una boleta para ver sus productos. ' + (
         'Puedes corregirla o eliminarla; los totales se recalculan solos.' if editor else
@@ -109,7 +109,7 @@ def render_boletas() -> None:
     if recep != 'Todas':
         x = x[x.estado_recepcion == ('COMPLETA' if recep == 'Completa' else 'CON_DIFERENCIAS')]
     if x.empty:
-        st.info('Ninguna boleta coincide con el filtro.')
+        vacio('Ninguna boleta coincide con el filtro.')
         return
 
     etiquetas = {int(r.id_compra): f"{_fecha(r.fecha_emision)} · {r.proveedor} · {TIPOS.get(r.tipo_documento, r.tipo_documento)} "
@@ -192,7 +192,7 @@ def _editar_compra(token: str, id_compra: int, compra, lineas: pd.DataFrame, k: 
             'ingrediente': st.column_config.SelectboxColumn('Ingrediente', options=opciones_ing, required=True),
             'cod_unidad': st.column_config.SelectboxColumn('Unidad de compra', options=unidades, required=True),
             'cantidad_facturada': st.column_config.NumberColumn('Cantidad facturada', min_value=0.001, format='%.3f'),
-            'precio_unitario': st.column_config.NumberColumn(_etiqueta_precio(tipo), min_value=0, format='%.2f'),
+            'precio_unitario': st.column_config.NumberColumn(_etiqueta_precio(tipo), min_value=0, format='localized'),
             'cantidad_recibida': st.column_config.NumberColumn('Cantidad recibida', min_value=0, format='%.3f',
                                                                help='Vacía = llegó lo facturado.'),
             'observacion': st.column_config.TextColumn('Observación', max_chars=500),
@@ -271,7 +271,7 @@ def _recepcion(token: str, compra, lineas: pd.DataFrame, k: str) -> None:
 def render_proveedores() -> None:
     _aviso()
     if not puede_editar():
-        st.info('Solo el Gerente o el Administrador pueden editar proveedores.')
+        vacio('Solo el Gerente o el Administrador pueden editar proveedores.')
         return
     token = get_access_token()
     try:
@@ -280,7 +280,7 @@ def render_proveedores() -> None:
         st.error(f'No se pudieron leer los proveedores. {e}')
         return
     if prov.empty:
-        st.info('Aún no hay proveedores. Cárgalos desde Importación de datos.')
+        vacio('Aún no hay proveedores. Cárgalos desde Importación de datos.')
         return
     st.caption('El RUT no se cambia. Un proveedor con compras no se elimina: se desactiva y deja de aparecer en las listas.')
     etiquetas = {r.rut_proveedor: f"{r.nombre} · {r.rut_proveedor}" + ('' if r.activo else ' (desactivado)')
@@ -318,7 +318,7 @@ def render_proveedores() -> None:
 def render_ingredientes() -> None:
     _aviso()
     if not puede_editar():
-        st.info('Solo el Gerente o el Administrador pueden editar ingredientes.')
+        vacio('Solo el Gerente o el Administrador pueden editar ingredientes.')
         return
     token = get_access_token()
     try:
@@ -329,7 +329,7 @@ def render_ingredientes() -> None:
         st.error(f'No se pudieron leer los ingredientes. {e}')
         return
     if ing.empty:
-        st.info('Aún no hay ingredientes. Cárgalos desde Importación de datos.')
+        vacio('Aún no hay ingredientes. Cárgalos desde Importación de datos.')
         return
     st.caption('La unidad de stock solo se cambia si el ingrediente aún no tiene compras, recetas, conteos ni equivalencias. '
                'Un ingrediente en uso no se elimina: se desactiva.')

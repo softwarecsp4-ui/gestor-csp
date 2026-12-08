@@ -1,3 +1,4 @@
+import re
 from html import escape
 from io import BytesIO
 import pandas as pd
@@ -22,8 +23,29 @@ def icon(kind):
     return '<span class="csp-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICONS.get(kind,ICONS['chart'])+'</svg></span>'
 def source_banner(label,detail):
     st.markdown(f'<div class="csp-source"><b>{escape(label)}</b><span>{escape(detail)}</span></div>',unsafe_allow_html=True)
-def heading(title,description):
-    st.markdown(f'<div class="csp-hero"><div class="csp-eyebrow">Gestor CSP · Con Sabor Peruano</div><h1>{escape(title)}</h1><p>{escape(description)}</p></div>',unsafe_allow_html=True)
+def heading(title,description,accion=None):
+    """Título y subtítulo de la página. `accion` (opcional) dibuja botones a la derecha (Importar, Descargar…)."""
+    html=f'<div class="csp-hero"><h1>{escape(title)}</h1><p>{escape(description)}</p></div>'
+    if accion is None:
+        st.markdown(html,unsafe_allow_html=True);return
+    with st.container(key='csp_encabezado'):
+        izq,der=st.columns([3,2],vertical_alignment='center')
+        izq.markdown(html,unsafe_allow_html=True)
+        with der,st.container(horizontal=True,horizontal_alignment='right'):accion()
+def _md(texto):
+    """Markdown mínimo (**negrita**, *cursiva*) a HTML seguro."""
+    t=escape(str(texto))
+    t=re.sub(r'\*\*(.+?)\*\*',r'<b>\1</b>',t)
+    return re.sub(r'(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])',r'<i>\1</i>',t)
+def subtitulo(texto):
+    """Título de un formulario o panel (nivel bajo la sección)."""
+    st.markdown(f'<div class="csp-sub">{_md(texto)}</div>',unsafe_allow_html=True)
+def consejo(texto,titulo='Consejo'):
+    """Recuadro de ayuda: una recomendación, no un error ni un estado."""
+    st.markdown(f'<div class="csp-tip"><span class="csp-tip-ico" aria-hidden="true">💡</span><div><b class="csp-tip-t">{escape(titulo)}</b><p>{_md(texto)}</p></div></div>',unsafe_allow_html=True)
+def vacio(texto):
+    """Estado sin datos (no es error ni aviso): texto gris en un recuadro punteado."""
+    st.markdown(f'<div class="csp-empty">{_md(texto)}</div>',unsafe_allow_html=True)
 def section(title,description=''):
     st.markdown(f'<div class="csp-section"><div><h2>{escape(title)}</h2><p>{escape(description)}</p></div></div>',unsafe_allow_html=True)
 def cards(items):
@@ -63,4 +85,4 @@ def download(name,**frames):
             safe=frame.copy()
             for c in safe.select_dtypes(include=['object','string']):safe[c]=safe[c].map(lambda v:"'"+v if isinstance(v,str) and v.startswith(('=','+','-','@')) else v)
             safe.to_excel(w,sheet_name=sheet[:31],index=False)
-    st.download_button('Descargar informe Excel',buf.getvalue(),file_name=name+'.xlsx',mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',key='dl_'+name)
+    st.download_button('Descargar informe',buf.getvalue(),file_name=name+'.xlsx',mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',key='dl_'+name,icon=':material/download:')

@@ -1,3 +1,4 @@
+import base64
 from html import escape
 import streamlit as st
 from src.auth import (
@@ -12,7 +13,7 @@ from src.auth import (
 from src.data import ROOT, supabase_data
 from src.db import SupabaseError
 from src.kpis import period
-from src.periodo import actual as periodo_actual
+from src.periodo import actual as periodo_actual, barra
 from src.ui import heading
 
 st.set_page_config(
@@ -38,11 +39,15 @@ def _nav_button(label: str, is_active: bool, key: str, icon: str | None = None) 
     )
 
 
-def _boton_importar(modulo: str) -> None:
-    """Atajo a Importación de datos con el módulo ya marcado (solo quienes pueden cargar)."""
+def _encabezado(titulo: str, detalle: str, modulo: str, clave_barra: str, periodo: bool = True) -> None:
+    """Título de la página arriba de las pestañas, con el botón Importar a la derecha
+    (solo para quienes pueden cargar) y debajo la barra de período."""
+    accion = None
     if get_current_user().get('rol') in ('Gerente', 'Administrador'):
         from views.importar import ir_a_importar
-        ir_a_importar(modulo, key=f'importar_desde_{modulo}')
+        accion = lambda: ir_a_importar(modulo, key=f'importar_desde_{modulo}')
+    heading(titulo, detalle, accion)
+    barra(clave_barra, periodo=periodo)
 
 
 def _pendiente(titulo: str, detalle: str) -> None:
@@ -55,22 +60,20 @@ if not is_authenticated():
     from views.login import render as login_view
     st.markdown('<span class="csp-auth-mode" aria-hidden="true"></span>', unsafe_allow_html=True)
     with st.container(key='csp_auth_shell'):
-        st.image(str(ROOT / 'assets' / 'logo.png'), width=160)
-        st.markdown('<div class="csp-auth-kicker">GESTOR CSP · CON SABOR PERUANO</div>', unsafe_allow_html=True)
+        _logo = base64.b64encode((ROOT / 'assets' / 'logo.png').read_bytes()).decode()
+        st.markdown(f'<div class="csp-auth-logo"><img src="data:image/png;base64,{_logo}" alt="Con Sabor Peruano"></div>',
+                    unsafe_allow_html=True)
         if not is_supabase_configured():
             st.error('Falta configurar Supabase en .streamlit/secrets.toml (SUPABASE_URL y SUPABASE_ANON_KEY).')
         login_view()
-        st.markdown('<div class="csp-auth-footer">Gestión de restaurante · Grupo 12</div>', unsafe_allow_html=True)
     st.stop()
 
 with st.sidebar:
-    st.image(str(ROOT / 'assets' / 'logo.png'), width=190)
-    st.markdown('<div class="csp-brand">GESTOR CSP · GRUPO 12</div>', unsafe_allow_html=True)
+    _logo = base64.b64encode((ROOT / 'assets' / 'logo.png').read_bytes()).decode()
+    st.markdown(f'<div class="csp-side-logo"><img src="data:image/png;base64,{_logo}" alt="Con Sabor Peruano"></div>',
+                unsafe_allow_html=True)
     user = get_current_user()
     st.markdown(f'<div class="csp-profile"><span class="csp-avatar" aria-hidden="true">{escape(str(user.get("nombre") or "U")[:1].upper())}</span><div><strong>{escape(str(user.get("nombre", "Usuario")))}</strong><small>{escape(str(user.get("rol", "-")))}</small></div></div>', unsafe_allow_html=True)
-    st.divider()
-
-    st.markdown('<div class="csp-menu-label">MENÚ PRINCIPAL</div>', unsafe_allow_html=True)
 
     orden_base = [
         'Dashboard',
@@ -110,11 +113,17 @@ with st.sidebar:
     for p_name in paginas:
         if _nav_button(p_name, page == p_name, key=f'nav_btn_{p_name}', icon=iconos_material.get(p_name)):
             st.session_state.nav_page = p_name
+            # Al entrar desde el menú, las pestañas vuelven a abrir en la primera
+            for k in ('recetas_tabs', 'importar_tabs'):
+                if k in st.session_state:
+                    n, _ = st.session_state[k]
+                    st.session_state[k] = (n + 1, None)
             st.rerun()
 
     st.divider()
-    if st.button('Cerrar sesión', type='secondary', icon=':material/logout:', use_container_width=True):
+    if st.button('Cerrar sesión →', type='tertiary', key='cerrar_sesion'):
         logout_user()
+    st.markdown('<div class="csp-sidebar-note">Gestión de restaurante</div>', unsafe_allow_html=True)
 
 # -------------------- Datos en memoria (tabla de Ventas; el botón Actualizar los recarga) --------------------
 token = get_access_token()
@@ -147,7 +156,8 @@ elif page == 'Ventas':
     _render(v, start, end)
 elif page == 'Compras & Gastos':
     require_auth()
-    _boton_importar('compras')
+    _encabezado('Compras & Gastos', 'Compras del período, cuentas por pagar y recepciones con diferencias.',
+                'compras', 'compras')
     from views.indicadores import render_compras
     from views.editar import render_boletas
     tab_resumen, tab_boletas = st.tabs(['Resumen', 'Boletas'])
@@ -157,7 +167,8 @@ elif page == 'Compras & Gastos':
         render_boletas()
 elif page == 'Inventario':
     require_auth()
-    _boton_importar('ingredientes')
+    _encabezado('Inventario', 'Stock de hoy calculado por el sistema: último ajuste + compras recibidas − ventas.',
+                'ingredientes', 'inventario', periodo=False)
     from views.indicadores import render_stock
     from views.catalogos import render_categorias, render_equivalencias
     from views.editar import render_ingredientes
@@ -176,7 +187,7 @@ elif page == 'Recetas':
     render_recetas(start, end)
 elif page == 'Proveedores':
     require_auth()
-    _boton_importar('proveedores')
+    _encabezado('Proveedores', 'Compras del período y deuda por proveedor.', 'proveedores', 'proveedores')
     from views.indicadores import render_proveedores as render_resumen_proveedores
     from views.editar import render_proveedores
     tab_resumen, tab_admin = st.tabs(['Resumen', 'Administrar'])
@@ -197,5 +208,4 @@ elif page == 'Usuarios':
     from views.usuarios import render as _render
     _render()
 
-st.divider()
-st.markdown('<div class="csp-footer">Con Sabor Peruano · Gestor CSP <span>Inteligencia de negocios · Complemento de FUDO</span></div>', unsafe_allow_html=True)
+st.markdown('<div class="csp-footer">Con Sabor Peruano · Gestor CSP · Todos los montos están expresados en pesos chilenos (CLP).</div>', unsafe_allow_html=True)

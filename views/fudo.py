@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from src import db, fudo as F
-from src.ui import cards, section
+from src.ui import cards, section, vacio
 
 CREAR = '➕ Crear con el mismo nombre'
 ETIQUETA = F.TIPOS
@@ -222,7 +222,7 @@ def _sin_vincular(token: str) -> None:
         st.success('Todos los productos vendidos están vinculados a la carta.', icon=':material/link:')
         return
     if carta.empty:
-        st.info('Primero importa la carta (exportación de productos de FUDO) para poder vincularlos.')
+        vacio('Primero importa la carta (exportación de productos de FUDO) para poder vincularlos.')
         return
     st.caption('Elige a qué producto de la carta corresponde cada nombre y guarda. Las ventas de ese nombre, '
                'también las antiguas, pasan a descontar stock y a sumar en los indicadores.')

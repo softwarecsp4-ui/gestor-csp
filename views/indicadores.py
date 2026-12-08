@@ -18,8 +18,7 @@ import streamlit as st
 
 from src import db, indicadores as I, inventario as INV
 from src.auth import get_access_token, get_current_user
-from src.periodo import barra
-from src.ui import cards, heading, section
+from src.ui import cards, section, subtitulo, vacio
 
 ROLES = ('Gerente', 'Administrador')
 MINIMO = date(2020, 1, 1)
@@ -70,8 +69,6 @@ def render_ventas(start: date, end: date) -> None:
 
 # ================================================================ Compras
 def render_compras(start: date, end: date) -> None:
-    heading('Compras & Gastos', 'Compras del período, cuentas por pagar y recepciones con diferencias.')
-    barra('compras')
     try:
         c = I.compras(get_access_token(), start, end)
     except db.SupabaseError as e:
@@ -102,7 +99,7 @@ def render_compras(start: date, end: date) -> None:
     elif filtro == 'Por vencer':
         cxp = cxp[cxp.situacion == 'POR_VENCER']
     if cxp.empty:
-        st.info('No hay documentos en esta situación.')
+        vacio('No hay documentos en esta situación.')
         return
 
     def plazo(d) -> str:
@@ -143,8 +140,6 @@ def _hecho_stock(msg: str) -> None:
 
 
 def render_stock() -> None:
-    heading('Inventario', 'Stock de hoy calculado por el sistema: último ajuste + compras recibidas − ventas.')
-    barra('inventario', periodo=False)
     slot = _aviso_stock()
     token = get_access_token()
     try:
@@ -174,7 +169,7 @@ def render_stock() -> None:
     elif solo == 'Sin stock':
         v = v[v.estado == 'Sin stock']
     if v.empty:
-        st.info('No hay ingredientes que mostrar.')
+        vacio('No hay ingredientes que mostrar.')
     else:
         st.dataframe(pd.DataFrame({
             'Estado': v.estado.map(ESTADO_ICONO),
@@ -207,7 +202,7 @@ def _ajustar(token: str, slot) -> None:
         _sin_permiso_o_error(e)
         return
     if base.empty:
-        st.info('No hay ingredientes activos para ajustar.')
+        vacio('No hay ingredientes activos para ajustar.')
         return
     editado = st.data_editor(
         pd.DataFrame({'Ingrediente': base.nombre, 'Categoría': base.categoria.fillna('-'), 'Unidad': base.cod_unidad,
@@ -247,7 +242,7 @@ def _historial(token: str, slot) -> None:
             _sin_permiso_o_error(e)
             return
         if h.empty:
-            st.info('Aún no hay ajustes ni conteos registrados.')
+            vacio('Aún no hay ajustes ni conteos registrados.')
             return
         st.dataframe(pd.DataFrame({
             'Fecha': h.fecha.map(_f), 'Ingrediente': h.nombre, 'Unidad': h.cod_unidad,
@@ -259,7 +254,7 @@ def _historial(token: str, slot) -> None:
                    'El primer ajuste de cada ingrediente no tiene diferencia: es su stock inicial.')
         if get_current_user().get('rol') not in ROLES:
             return
-        st.markdown('**Deshacer un ajuste**')
+        subtitulo('Deshacer un ajuste')
         ver = st.session_state.get('stock_version', 0)
         idx = st.selectbox('Ajuste', h.index, key=f'ajuste_deshacer_sel_{ver}',
                            format_func=lambda i: f'{_f(h.fecha[i])} · {h.nombre[i]}: {_cant(h.cantidad_contada[i])} '
@@ -277,8 +272,6 @@ def _historial(token: str, slot) -> None:
 
 # ================================================================ Proveedores
 def render_proveedores(start: date, end: date) -> None:
-    heading('Proveedores', 'Compras del período y deuda por proveedor.')
-    barra('proveedores')
     try:
         p = I.proveedores(get_access_token(), start, end)
     except db.SupabaseError as e:
@@ -296,7 +289,7 @@ def render_proveedores(start: date, end: date) -> None:
     ])
     section('Por proveedor', 'Comprado y documentos: del período. Por pagar y vencido: a hoy.')
     if t.empty:
-        st.info('Aún no hay proveedores.')
+        vacio('Aún no hay proveedores.')
         return
     st.dataframe(pd.DataFrame({
         'Proveedor': t.nombre, 'RUT': t.rut_proveedor, 'Documentos': t.documentos, 'Comprado': t.comprado.map(_clp),

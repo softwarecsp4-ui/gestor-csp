@@ -10,7 +10,7 @@ import streamlit.components.v1 as components
 
 from src import catalogos as C, db
 from src.auth import get_access_token, get_current_user
-from src.ui import heading
+from src.ui import heading, vacio
 
 ALTO = 900
 
@@ -27,7 +27,7 @@ def render() -> None:
         return
 
     if not url:
-        st.info('Aún no hay un informe de Data Studio configurado.', icon=':material/insights:')
+        vacio('Aún no hay un informe de Data Studio configurado.')
         if get_current_user().get('rol') in ('Gerente', 'Administrador'):
             st.caption('Agrégalo en **Configuración → Dashboard** pegando el link del informe.')
             if st.button('Ir a Configuración', icon=':material/settings:', key='dash_ir_config'):

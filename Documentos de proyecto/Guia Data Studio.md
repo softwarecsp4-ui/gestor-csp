@@ -55,21 +55,27 @@ En Supabase → botón **Connect** (arriba) → **Session pooler**. Anota:
 > de datos → Editar → Actualización de datos). Para ver algo recién cargado: menú ⋮ →
 > **Actualizar datos**.
 
-## 4. Qué gráfico va con cada vista
+## 4. El informe: 6 KPI en 3 páginas
 
-| # | KPI | Vista | Gráfico sugerido | Configuración |
-|---|---|---|---|---|
-| 1 | **Food cost %** | `kpi_ventas_diarias` | Indicador (scorecard) + serie temporal | Campo calculado: `SUM(costo_teorico) / SUM(ventas_netas_costeadas)` con formato %. Línea de referencia = `meta_food_cost_pct` (35 %) |
-| 2 | **Margen bruto** | `kpi_margen_cascada` | Cascada (waterfall) | Dimensión `concepto` (orden por `orden`), métrica `monto`; filtro por `anio_mes` |
-| 3 | **Ingeniería de menú** | `kpi_ingenieria_menu` | Dispersión (scatter) | X = `participacion_pct`, Y = `margen_unitario`, color = `clasificacion`, burbuja = `unidades`; filtro por `anio_mes` |
-| 4 | **Horas y días fuertes** | `kpi_ventas_dia_hora` | Tabla dinámica con mapa de calor | Filas = `dia_semana` (orden por `dia_semana_num`), columnas = `hora`, métrica = `ventas_brutas` o `tickets` |
-| 5 | **Variación de precios** | `kpi_precios_ingredientes` | Serie temporal + tabla | Dimensión `anio_mes`, métrica `costo_unitario`, desglose `ingrediente`. Tabla con `variacion_mes_anterior_pct` (formato condicional: rojo si > 0) |
-| 6 | **Pérdidas de inventario** | `kpi_diferencias_inventario` | Barras horizontales | Dimensión `ingrediente`, métrica `SUM(valor_faltante)`; orden descendente; top 10 |
-| 7 | **Compras por proveedor** | `kpi_compras_proveedor` | Gráfico de anillo o barras | Dimensión `proveedor`, métrica `SUM(costo_compra)` |
-| 8 | **Canal y medio de pago** | `kpi_canal_pago` | Sankey | Origen = `canal`, destino = `medio_pago`, peso = `monto` |
+Informe **"Gestor CSP – Indicadores del restaurante"**. Pensado para el dueño, sin conocimientos
+técnicos: cada gráfico responde una pregunta simple, con título en forma de pregunta y una línea
+de ayuda. Arriba, un **control de período** (por defecto "Últimos 30 días") que vale para las 3 páginas.
 
-Controles sugeridos en la parte superior del informe: **Control de período** (sobre `fecha`) y
-**lista desplegable** de `anio_mes` para las vistas mensuales (3 y 5).
+| Página | KPI | Vista | Gráfico |
+|---|---|---|---|
+| Ventas | 1. ¿Cuánto estoy vendiendo? | `kpi_ventas_diarias` | 4 cuadros (Ventas, Boletas, Ticket promedio = `SUM(ventas_brutas)/SUM(tickets)`, Clientes atendidos) que comparan con el período anterior + columnas "Ventas de cada día" |
+| Ventas | 2. ¿Qué productos se venden más? | `kpi_ingenieria_menu` | Barras horizontales: los 10 productos con más unidades; control "Mes" (`anio_mes`) |
+| ¿Cuándo vendo más? | 3. ¿Qué días y a qué hora? | `kpi_ventas_dia_hora` | Columnas por día de la semana (orden `dia_semana_num`) y por hora |
+| Costos y pérdidas | 4. Food cost | `kpi_ventas_diarias` | Indicador `SUM(costo_teorico)/SUM(ventas_netas_costeadas)` (verde ≤ 35 %, rojo > 35 %) + serie diaria con línea de meta + cuadro "Productos con receta y costo conocido" = `SUM(ventas_netas_costeadas)/SUM(ventas_netas)` |
+| Costos y pérdidas | 5. ¿Qué ingredientes subieron? | `kpi_precios_ingredientes` | Tabla: ingrediente, unidad, costo por unidad (promedio) y "Cambio vs mes anterior" = `MAX(variacion_mes_anterior_pct)/100` (rojo si sube, verde si baja); control "Mes" |
+| Costos y pérdidas | 6. ¿Dónde pierdo mercadería? | `kpi_diferencias_inventario` | Barras horizontales: 10 ingredientes con más `valor_faltante` + cuadro "Pérdida total" |
+
+Las vistas `kpi_margen_cascada`, `kpi_compras_proveedor` y `kpi_canal_pago` siguen en la base
+(y sus fuentes en el informe) pero ya no se usan: se descartaron por ser difíciles de leer para
+alguien sin formación técnica (cascada, Sankey, burbujas).
+
+Diseño: los colores de la app (burdeo #B62F46, fondo #F7F6F7, texto #282326; verde/rojo solo
+para "bien" o "mal"), fuente Roboto, tarjetas blancas con borde #E6E3E6, navegación con pestañas arriba.
 
 ## 5. Cómo leer los números
 
@@ -77,16 +83,13 @@ Controles sugeridos en la parte superior del informe: **Control de período** (s
 - **Costos** teóricos: lo que *debería* haberse gastado según las recetas, al último precio
   de compra de cada ingrediente.
 - **Food cost** solo considera los productos cuyo costo se conoce (con receta y con compras de
-  todos sus ingredientes). La columna `cobertura_costeo_pct` dice qué parte de las ventas
-  está costeada: si es baja, el food cost todavía no es representativo.
-- **Ingeniería de menú** (Kasavana y Smith):
-  - *Estrella*: se vende mucho y deja buen margen.
-  - *Caballo de batalla*: se vende mucho, pero deja poco margen; revisar precio o porción.
-  - *Incógnita*: deja buen margen, pero se vende poco; promocionar.
-  - *Perro*: se vende poco y deja poco margen; candidato a salir de la carta.
+  todos sus ingredientes). El cuadro **"Productos con receta y costo conocido"** dice qué parte
+  de las ventas está costeada: si es bajo, el food cost todavía no es representativo.
+- **Cambio vs mes anterior** aparece vacío mientras haya un solo mes de compras.
 - **Pérdidas de inventario**: diferencia entre lo contado y lo que el sistema esperaba
   (compras − ventas según recetas ± ajustes). Un faltante grande puede ser merma, porciones
-  más grandes que la receta o recetas mal cargadas.
+  más grandes que la receta o recetas mal cargadas. Sin conteos físicos, sale vacío.
+- Las flechas de comparación dicen "No hay datos" si el período anterior no tiene ventas.
 
 ## 6. Insertar el informe en la app
 

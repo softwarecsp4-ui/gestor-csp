@@ -122,6 +122,38 @@ def tablas_completas() -> None:
             setattr(st, nombre, _tabla_completa(actual))
 
 
+# Pantalla de acceso: si el navegador tiene la cookie, la pasa a la app por un campo oculto
+# (en Streamlit Cloud el servidor no recibe las cookies propias de la app).
+_JS_PUENTE = """
+(function () {
+  if (window.__cspPuente) return;
+  var m = document.cookie.match(/(?:^|; )%s=([^;]+)/);
+  if (!m) return;
+  var intentos = 0;
+  var t = setInterval(function () {
+    var i = document.querySelector('.st-key-csp_puente input');
+    if (!i) { if (++intentos > 50) clearInterval(t); return; }
+    clearInterval(t);
+    window.__cspPuente = true;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, decodeURIComponent(m[1]));
+    i.dispatchEvent(new Event('input', {bubbles: true}));
+    i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true}));
+  }, 100);
+})();
+""" % COOKIE
+
+
+def puente() -> None:
+    """Campo oculto de la pantalla de acceso que recibe el token guardado en el navegador."""
+    st.text_input('Sesión guardada', key='csp_puente', label_visibility='collapsed')
+    _js(_JS_PUENTE)
+
+
+def token_puente() -> str | None:
+    valor = st.session_state.get('csp_puente')
+    return valor if isinstance(valor, str) and _TOKEN_OK.match(valor) else None
+
+
 def token_guardado() -> str | None:
     try:
         valor = st.context.cookies.get(COOKIE)

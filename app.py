@@ -81,7 +81,8 @@ restaurar_sesion()
 
 # Acceso: solo inicio de sesión. Las cuentas las crea el Gerente (no hay registro público).
 if not is_authenticated():
-    if st.session_state.pop('_cookie_borrar', False):
+    borrar_cookie = st.session_state.pop('_cookie_borrar', False)
+    if borrar_cookie:
         movil.borrar_sesion()
     from views.login import render as login_view
     st.markdown('<span class="csp-auth-mode" aria-hidden="true"></span>', unsafe_allow_html=True)
@@ -92,6 +93,8 @@ if not is_authenticated():
         if not is_supabase_configured():
             st.error('Falta configurar Supabase en .streamlit/secrets.toml (SUPABASE_URL y SUPABASE_ANON_KEY).')
         login_view()
+    if not borrar_cookie:
+        movil.puente()       # recibe la sesión guardada en el navegador (al recargar la página)
     st.stop()
 
 with st.sidebar:

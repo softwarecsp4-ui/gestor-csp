@@ -120,7 +120,7 @@ print('\n== Pantalla de acceso')
 at = new_app(); at.run()
 check('arranca sin excepciones', not at.exception, at.exception)
 check('no existe la opción Registrarse', 'Registrarse' not in textos(at) and len(at.radio) == 0)
-check('formulario con RUT y contraseña', len(at.text_input) == 2)
+check('formulario con RUT y contraseña (+ campo oculto de sesión guardada)', [t.label for t in at.text_input] == ['RUT', 'Contraseña', 'Sesión guardada'])
 check('autocomplete en RUT y contraseña', at.text_input[0].proto.autocomplete == 'username'
       and at.text_input[1].proto.autocomplete == 'current-password')
 

@@ -152,15 +152,17 @@ def login_user(rut_ingresado: str, password: str) -> bool:
 
 def restaurar_sesion() -> bool:
     """Al recargar la página: retoma la sesión guardada en la cookie del navegador (src/movil.py).
-    Se intenta una sola vez por conexión; si el token ya no sirve, se borra la cookie."""
+    El token llega por la cookie (st.context) o, si el servidor no la recibe (Streamlit Cloud),
+    desde el navegador por un campo oculto de la pantalla de acceso. Cada token se prueba una
+    sola vez; si ya no sirve, se borra la cookie."""
     from src import movil
     ss = st.session_state
-    if is_authenticated() or ss.get('_cookie_revisada'):
+    if is_authenticated() or ss.get('_sin_restaurar'):
         return False
-    ss['_cookie_revisada'] = True
-    token = movil.token_guardado()
-    if not token or not is_supabase_configured():
+    token = movil.token_guardado() or movil.token_puente()
+    if not token or ss.get('_token_probado') == token or not is_supabase_configured():
         return False
+    ss['_token_probado'] = token
     try:
         session = db.refresh(token)
         perfil = db.select(session['access_token'], 'usuarios', ['id', 'rut', 'nombre', 'correo', 'rol', 'activo'],
@@ -185,7 +187,7 @@ def logout_user() -> None:
         db.sign_out(session['access_token'])
     st.session_state.clear()
     # la cookie se borra en la pantalla de inicio y no se vuelve a usar en esta conexión
-    st.session_state['_cookie_revisada'] = True
+    st.session_state['_sin_restaurar'] = True
     st.session_state['_cookie_borrar'] = True
     st.rerun()
 

@@ -30,8 +30,9 @@ def _cant(x) -> str:
 
 
 def _falta_migracion(e: Exception) -> bool:
+    """Solo cuando la vista o tabla no existe (no, p. ej., si la consulta se demoró demasiado)."""
     return getattr(e, 'codigo', None) in ('PGRST205', '42P01') or 'Could not find the table' in str(e) \
-        or 'v_porciones_disponibles' in str(e)
+        or ('v_porciones_disponibles' in str(e) and 'does not exist' in str(e))
 
 
 def render(start: date, end: date) -> None:

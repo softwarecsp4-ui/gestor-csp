@@ -60,6 +60,11 @@ def _boton_actualizar(col, key: str) -> None:
                 on_click=_actualizar)
 
 
+def boton_actualizar(key: str) -> None:
+    """Botón ⟳ suelto (para dibujarlo dentro de otra fila, p. ej. junto a "Importar")."""
+    st.button('', key=key, icon=':material/refresh:', help='Actualizar datos', type='tertiary', on_click=_actualizar)
+
+
 def _etiqueta(texto: str) -> None:
     st.markdown(f'<div class="csp-barra-label">{texto}</div>', unsafe_allow_html=True)
 

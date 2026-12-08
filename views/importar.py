@@ -405,6 +405,9 @@ def _nueva_carga(token: str) -> None:
                        file_name=_nombre_archivo(orden, vacia=True), icon=':material/download:', mime=MIME_XLSX)
 
     section('2 · Llenar en la app', 'Las columnas con * son obligatorias.')
+    st.markdown('<div class="csp-solo-movil csp-aviso-movil">En el celular, desliza las tablas hacia el lado para ver '
+                'todas las columnas. Para cargas grandes es más cómodo usar la planilla Excel desde un computador.</div>',
+                unsafe_allow_html=True)
     extra = _extra(orden)
     for tab, m in zip(st.tabs([P.MODULOS[m].hoja for m in orden]), orden):
         with tab:

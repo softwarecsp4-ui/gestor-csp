@@ -1,4 +1,9 @@
-"""Datos en memoria de la página Ventas, leídos de Supabase con la sesión del usuario (RLS)."""
+"""Ventas del período para la página Ventas, leídas de Supabase con la sesión del usuario (RLS).
+
+Solo se leen las del período elegido (el filtro lo hace la base), así la app no carga todo
+el historial de FUDO al entrar.
+"""
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -33,7 +38,7 @@ def normalize(df,kind):
     return df
 
 
-def supabase_data(token):
+def supabase_data(token, desde: date, hasta: date):
     from src.db import select
 
     # Ventas: líneas de producto no canceladas (los modificadores no son ingreso)
@@ -41,9 +46,19 @@ def supabase_data(token):
                 ['id_venta', 'fecha_hora_creacion', 'nombre_fudo', 'producto_carta', 'cantidad',
                  'monto_bruto', 'tipo_venta', 'origen', 'estado_venta'],
                 order='fecha_hora_creacion',
-                filters={'origen_item': 'eq.PRODUCTO', 'cancelada': 'eq.false'})
+                filters={'origen_item': 'eq.PRODUCTO', 'cancelada': 'eq.false',
+                         'and': f'(fecha_hora_creacion.gte.{desde.isoformat()},'
+                                f'fecha_hora_creacion.lt.{(hasta + timedelta(days=1)).isoformat()})'})
     vd = vd.loc[~vd.estado_venta.fillna('').str.lower().str.startswith(('cancel', 'anul'))]
-    pagos = select(token, 'venta_pagos', ['id_venta', 'medio_pago', 'monto'], filters={'cancelado': 'eq.false'})
+    # Pagos solo de las ventas leídas (rango de N° de venta del período)
+    if vd.empty:
+        pagos = pd.DataFrame(columns=['id_venta', 'medio_pago', 'monto'])
+    else:
+        ids = pd.to_numeric(vd.id_venta)
+        pagos = select(token, 'venta_pagos', ['id_venta', 'medio_pago', 'monto'],
+                       filters={'cancelado': 'eq.false',
+                                'and': f'(id_venta.gte.{int(ids.min())},id_venta.lte.{int(ids.max())})'})
+        pagos = pagos.loc[pd.to_numeric(pagos.id_venta).isin(ids)]
     if not pagos.empty:
         medio = (pagos.assign(monto=pd.to_numeric(pagos.monto, errors='coerce'))
                  .sort_values('monto', ascending=False).drop_duplicates('id_venta')

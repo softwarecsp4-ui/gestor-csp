@@ -7,8 +7,9 @@ Flujo de login:
   3. Supabase Auth valida correo + contraseña y entrega la sesión (JWT).
   4. Con ese JWT se lee el perfil en `usuarios` (RLS: cada uno ve el suyo).
 
-La sesión vive solo en st.session_state (una por navegador) y se renueva sola
-antes de expirar. No hay registro público: las cuentas las crea el Gerente.
+La sesión vive en st.session_state (una por navegador) y se renueva sola antes de
+expirar. Para que sobreviva a recargar la página, el token de renovación se guarda en
+una cookie del navegador por 12 horas (src/movil.py); "Cerrar sesión" la borra. No hay registro público: las cuentas las crea el Gerente.
 """
 from __future__ import annotations
 
@@ -149,11 +150,43 @@ def login_user(rut_ingresado: str, password: str) -> bool:
     return True
 
 
+def restaurar_sesion() -> bool:
+    """Al recargar la página: retoma la sesión guardada en la cookie del navegador (src/movil.py).
+    Se intenta una sola vez por conexión; si el token ya no sirve, se borra la cookie."""
+    from src import movil
+    ss = st.session_state
+    if is_authenticated() or ss.get('_cookie_revisada'):
+        return False
+    ss['_cookie_revisada'] = True
+    token = movil.token_guardado()
+    if not token or not is_supabase_configured():
+        return False
+    try:
+        session = db.refresh(token)
+        perfil = db.select(session['access_token'], 'usuarios', ['id', 'rut', 'nombre', 'correo', 'rol', 'activo'],
+                           filters={'id': f"eq.{session['user']['id']}"})
+    except (db.SupabaseError, KeyError, TypeError):
+        ss['_cookie_borrar'] = True
+        return False
+    if perfil.empty or not bool(perfil.iloc[0]['activo']):
+        db.sign_out(session['access_token'])
+        ss['_cookie_borrar'] = True
+        return False
+    fila = perfil.iloc[0]
+    ss.auth_session = session
+    ss.auth_user = {'id': fila['id'], 'rut': fila['rut'], 'nombre': fila['nombre'],
+                    'correo': fila['correo'], 'rol': fila['rol']}
+    return True
+
+
 def logout_user() -> None:
     session = st.session_state.get('auth_session')
     if session and is_supabase_configured():
         db.sign_out(session['access_token'])
     st.session_state.clear()
+    # la cookie se borra en la pantalla de inicio y no se vuelve a usar en esta conexión
+    st.session_state['_cookie_revisada'] = True
+    st.session_state['_cookie_borrar'] = True
     st.rerun()
 
 

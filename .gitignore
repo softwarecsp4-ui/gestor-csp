@@ -8,3 +8,6 @@ data/private/
 
 # Documentos de trabajo del equipo (solo locales)
 Documentos de proyecto/
+
+# Ventas reales de FUDO usadas por las pruebas: no se publican
+tests/base/10_fudo.sql

@@ -79,17 +79,11 @@ def _platos(token: str, start: date, end: date) -> None:
     activos = df[df.activo.astype(bool)]
     platos = activos[activos.tipo == 'PLATO']
     ok = activos[activos.food_cost.notna()]
-    pond = ok[ok.vendidos > 0]
-    fc = (pond.costo * pond.vendidos).sum() / (pond.precio_neto * pond.vendidos).sum() * 100 if not pond.empty \
-        else (ok.food_cost.mean() if not ok.empty else None)
     sobre = int((ok.food_cost > meta).sum())
     pocas = activos[activos.porciones.notna() & (activos.porciones <= POCAS)]
     cards([
         ('Platos con receta', f'{int(platos.tiene_receta.sum())} de {len(platos)}', 'Platos activos de la carta',
          'good' if len(platos) and platos.tiene_receta.all() else 'warn', 'doc'),
-        ('Food cost', '-' if fc is None or pd.isna(fc) else f'{fc:.1f}%'.replace('.', ','),
-         'Ponderado por lo vendido en el período' if not pond.empty else 'Promedio de los productos con costo',
-         'warn' if fc is not None and not pd.isna(fc) and fc > meta else 'good', 'target'),
         ('Sobre la meta', sobre, f'Food cost mayor a {meta:g}%'.replace('.', ','), 'warn' if sobre else 'good', 'alert'),
         ('Pocas porciones', len(pocas), f'Alcanza para {POCAS} o menos con el stock', 'warn' if len(pocas) else 'good',
          'stock'),

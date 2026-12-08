@@ -1,6 +1,5 @@
 """Indicadores del día a día en cada módulo y "Ajustar stock" en Inventario.
 
-- Ventas: total, n° de ventas, ticket promedio y producto más vendido del período.
 - Compras → Resumen: compras del período, por pagar, vencidas, por vencer y recepciones
   con diferencias; tabla de cuentas por pagar (la más urgente primero).
 - Inventario → Stock: stock de hoy con su estado, ajuste de stock (Gerente y
@@ -48,23 +47,6 @@ def _n(n: int, uno: str, varios: str) -> str:
 
 def _sin_permiso_o_error(e: db.SupabaseError) -> None:
     st.error(f'No se pudieron leer los datos. {e}')
-
-
-# ================================================================ Ventas
-def render_ventas(start: date, end: date) -> None:
-    """Tarjetas de Ventas (el resto de la pantalla sigue en views/reportes.sales_view)."""
-    try:
-        v = I.ventas(get_access_token(), start, end)
-    except db.SupabaseError as e:
-        _sin_permiso_o_error(e)
-        return
-    cards([
-        ('Ventas del período', _clp(v.total), f'{_f(start)} a {_f(end)} · sin propinas', 'good' if v.total else '', 'sales'),
-        ('N° de ventas', f'{v.ventas:,}'.replace(',', '.'), 'Boletas FUDO no canceladas', '', 'doc'),
-        ('Ticket promedio', _clp(v.ticket_promedio), 'Ventas ÷ n° de ventas', '', 'wallet'),
-        ('Más vendido', v.producto_top or '-',
-         f'{_cant(v.producto_top_unidades)} unidades' if v.producto_top else 'Sin ventas en el período', '', 'chart'),
-    ])
 
 
 # ================================================================ Compras

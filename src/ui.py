@@ -55,8 +55,10 @@ def cards(items):
         nota=re.sub(r'(\d{2}-\d{2}-\d{4})',r'<span class="csp-nw">\1</span>',escape(str(note)))   # las fechas no se cortan
         parts.append(f'<div class="csp-kpi {style}"><div class="csp-kpi-top"><small>{escape(str(name))}</small>{icon(kind)}</div><strong>{escape(str(value))}</strong><span class="csp-note">{nota}</span></div>')
     st.markdown('<div class="csp-kpis">'+''.join(parts)+'</div>',unsafe_allow_html=True)
-def chart(fig,height=320):
-    fig.update_layout(height=height,margin=dict(l=12,r=12,t=34,b=20),legend_title_text='',paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',font=dict(color='#62575B',size=12,family='Arial, sans-serif'),legend=dict(orientation='h',y=1.05,x=0),hoverlabel=dict(bgcolor='white',font_color='#282326'),bargap=.29,separators=',.')
+def chart(fig,height=320,leyenda_abajo=False):
+    # Leyenda abajo y centrada en los gráficos de torta: arriba se monta sobre el anillo
+    leyenda=dict(orientation='h',y=-0.08,x=0.5,xanchor='center',yanchor='top') if leyenda_abajo else dict(orientation='h',y=1.05,x=0)
+    fig.update_layout(height=height,margin=dict(l=12,r=12,t=34 if not leyenda_abajo else 16,b=20 if not leyenda_abajo else 48),legend_title_text='',paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',font=dict(color='#62575B',size=12,family='Arial, sans-serif'),legend=leyenda,hoverlabel=dict(bgcolor='white',font_color='#282326'),bargap=.29,separators=',.')
     fig.update_xaxes(showgrid=False,automargin=True,zeroline=False)
     fig.update_yaxes(gridcolor='#EEE8EA',automargin=True,zeroline=False)
     st.plotly_chart(fig,use_container_width=True,config={'displayModeBar':False,'responsive':True})

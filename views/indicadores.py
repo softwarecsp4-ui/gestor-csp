@@ -10,6 +10,7 @@ Los KPIs de gestión (food cost, márgenes, etc.) van en el Dashboard (Data Stud
 """
 from __future__ import annotations
 
+import zlib
 from datetime import date
 
 import pandas as pd
@@ -168,9 +169,14 @@ def render_stock() -> None:
     _historial(token, slot)
 
 
+def _clave_editor(fecha: date, ver: int, elegidos: list[str]) -> str:
+    """Clave del editor: cambia con la selección para que las filas no se mezclen al agregar o quitar ingredientes."""
+    return f'ajuste_editor_{fecha}_{ver}_{zlib.crc32(",".join(elegidos).encode())}'
+
+
 def _ajustar(token: str, slot) -> None:
-    section('Ajustar stock', 'Escribe cuánto hay realmente de cada ingrediente. Solo se guardan las filas '
-                             'donde escribas el "Stock real"; el sistema sigue sumando y restando desde ahí.')
+    section('Ajustar stock', 'Busca los ingredientes que contaste y escribe cuánto hay realmente. '
+                             'El sistema sigue sumando y restando desde ahí.')
     ver = st.session_state.get('stock_version', 0)
     hoy = date.today()
     a, b = st.columns([1, 2])
@@ -186,18 +192,44 @@ def _ajustar(token: str, slot) -> None:
     if base.empty:
         vacio('No hay ingredientes activos para ajustar.')
         return
-    editado = st.data_editor(
-        pd.DataFrame({'Ingrediente': base.nombre, 'Categoría': base.categoria.fillna('-'), 'Unidad': base.cod_unidad,
-                      'Según el sistema': base.stock_sistema, 'Stock real': pd.Series([None] * len(base), dtype='float')}),
-        column_config={
-            'Según el sistema': st.column_config.NumberColumn(format='%.3f', help='Stock calculado al cierre del día elegido'),
-            'Stock real': st.column_config.NumberColumn(min_value=0.0, step=0.001, format='%.3f',
-                                                        help='Lo que hay realmente (en la unidad del ingrediente)'),
-        },
-        disabled=['Ingrediente', 'Categoría', 'Unidad', 'Según el sistema'],
-        hide_index=True, use_container_width=True, num_rows='fixed', key=f'ajuste_editor_{fecha}_{ver}')
-    real = pd.to_numeric(editado['Stock real'], errors='coerce')
-    marcados = base.assign(real=real.values)[real.notna().values]
+    nombres = dict(zip(base.cod_ingrediente, base.nombre))
+    clave_sel = f'ajuste_elegidos_{ver}'
+    # Lo escrito en "Stock real" se guarda por ingrediente: no se pierde al agregar o quitar otros de la tabla
+    valores: dict = st.session_state.setdefault(f'ajuste_valores_{ver}', {})
+
+    def _todos() -> None:
+        st.session_state[clave_sel] = list(base.cod_ingrediente)
+
+    c1, c2 = st.columns([4, 1], vertical_alignment='bottom')
+    elegidos = c1.multiselect(
+        'Ingredientes que contaste', list(base.cod_ingrediente), format_func=lambda c: nombres.get(c, c),
+        key=clave_sel, placeholder='Escribe para buscar, ej. palta', select_all=False,
+        help='Elige uno o varios; cada uno se agrega a la tabla de abajo. Para un conteo completo usa "Agregar todos".')
+    c2.button('Agregar todos', icon=':material/playlist_add:', key=f'ajuste_todos_{ver}', on_click=_todos,
+              use_container_width=True)
+    if not elegidos:
+        vacio('Busca y elige los ingredientes que contaste para escribir su stock real.')
+        marcados = base.iloc[0:0].assign(real=pd.Series(dtype='float'))
+    else:
+        sel = base.set_index('cod_ingrediente').loc[elegidos].reset_index()
+        editado = st.data_editor(
+            pd.DataFrame({'Ingrediente': sel.nombre, 'Categoría': sel.categoria.fillna('-'), 'Unidad': sel.cod_unidad,
+                          'Según el sistema': sel.stock_sistema,
+                          'Stock real': pd.Series([valores.get(c) for c in sel.cod_ingrediente], dtype='float')}),
+            column_config={
+                'Según el sistema': st.column_config.NumberColumn(format='%.3f', help='Stock calculado al cierre del día elegido'),
+                'Stock real': st.column_config.NumberColumn(min_value=0.0, step=0.001, format='%.3f',
+                                                            help='Lo que hay realmente (en la unidad del ingrediente)'),
+            },
+            disabled=['Ingrediente', 'Categoría', 'Unidad', 'Según el sistema'],
+            hide_index=True, use_container_width=True, num_rows='fixed', key=_clave_editor(fecha, ver, elegidos))
+        real = pd.to_numeric(editado['Stock real'], errors='coerce')
+        for cod, r in zip(sel.cod_ingrediente, real):
+            if pd.isna(r):
+                valores.pop(cod, None)
+            else:
+                valores[cod] = float(r)
+        marcados = sel.assign(real=real.values)[real.notna().values]
     obs = st.text_input('Observación (opcional)', max_chars=300, key=f'ajuste_obs_{ver}',
                         placeholder='Ej. conteo de cierre de mes, se botaron tomates en mal estado…')
     if not marcados.empty:

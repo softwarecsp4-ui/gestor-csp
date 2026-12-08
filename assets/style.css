@@ -147,6 +147,11 @@
 [data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,[data-testid="stDateInput"] input,[data-testid="stTextArea"] textarea{font-size:.9rem;}
 [data-baseweb="input"],[data-baseweb="select"]>div,[data-baseweb="textarea"]{border-radius:9px!important;}
 [data-testid="stFileUploaderDropzone"]{background:var(--csp-paper);border:1.5px dashed #D9B3BC;border-radius:14px;padding:26px 18px;}
+/* Textos del cargador de archivos en español (Streamlit los trae fijos en inglés: "Upload", "25MB per file • XLSX") */
+[data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] p{font-size:0!important;}
+[data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] p::after{content:"Subir archivo";font-size:.9rem;}
+[data-testid="stFileUploaderDropzoneInstructions"] span{font-size:0!important;}
+[data-testid="stFileUploaderDropzoneInstructions"] span::after{content:"Excel (.xlsx), hasta 25 MB";font-size:.8rem;}
 .stButton button,.stDownloadButton button,.stFormSubmitButton button{min-height:42px;font-size:.86rem;font-weight:600;border-radius:9px;transition:background .12s,border-color .12s;}
 .stDownloadButton button:hover{border-color:var(--csp-red);color:var(--csp-red);}
 .stButton button:focus-visible,.stDownloadButton button:focus-visible,.stFormSubmitButton button:focus-visible{outline:2px solid var(--csp-red);outline-offset:3px;}

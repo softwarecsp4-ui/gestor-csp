@@ -1,4 +1,4 @@
-"""Configuración de la app: credenciales de Supabase y modo demo.
+"""Configuración de la app: credenciales de Supabase.
 
 Orden de búsqueda de cada valor:
   1. Variable de entorno (ej. SUPABASE_URL)

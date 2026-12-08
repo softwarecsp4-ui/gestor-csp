@@ -30,33 +30,6 @@ def dias_alerta(token: str) -> int:
     return int(float(p.valor.iloc[0])) if not p.empty else 7
 
 
-# ---------------------------------------------------------------- Ventas
-@dataclass
-class Ventas:
-    total: float
-    ventas: int
-    ticket_promedio: float | None
-    producto_top: str | None
-    producto_top_unidades: float
-
-
-def ventas(token: str, desde: date, hasta: date) -> Ventas:
-    """Ventas FUDO no canceladas del período (total de las boletas, sin propina)."""
-    v = db.select(token, 'ventas', ['id_venta', 'estado', 'total'], filters=_periodo(desde, hasta, 'fecha'))
-    v = v[~v.estado.fillna('').str.lower().str.startswith(('cancel', 'anul'))]
-    total, n = float(_num(v.total).sum()), len(v)
-    top, unidades = None, 0.0
-    if n:
-        lin = db.select(token, 'v_ventas_detalle', ['id_venta', 'nombre_fudo', 'producto_carta', 'cantidad'],
-                        filters={**_periodo(desde, hasta, 'fecha'), 'origen_item': 'eq.PRODUCTO',
-                                 'cancelada': 'eq.false'})
-        lin = lin[lin.id_venta.isin(v.id_venta)]
-        if not lin.empty:
-            s = lin.assign(p=lin.producto_carta.fillna(lin.nombre_fudo), c=_num(lin.cantidad)).groupby('p').c.sum()
-            top, unidades = s.idxmax(), float(s.max())
-    return Ventas(total, n, total / n if n else None, top, unidades)
-
-
 # ---------------------------------------------------------------- Compras y cuentas por pagar
 SITUACION = {'VENCIDO': 'Vencido', 'POR_VENCER': 'Por vencer', 'AL_DIA': 'Al día', 'SIN_VENCIMIENTO': 'Sin vencimiento'}
 TIPO_DOC = {'FACTURA': 'Factura', 'BOLETA': 'Boleta', 'GUIA_DESPACHO': 'Guía de despacho',

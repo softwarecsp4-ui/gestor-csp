@@ -198,4 +198,46 @@
   [data-testid="stTabs"] [role="tab"]{min-height:44px;}
 }
 @media(max-width:360px){.csp-kpis{grid-template-columns:1fr;}}
+/* ---------- Celular ---------- */
+.csp-solo-movil{display:none;}
+.csp-aviso-movil{background:var(--csp-soft);border:1px solid var(--csp-line);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:.84rem;line-height:1.45;color:var(--csp-ink);}
+.csp-nw{white-space:nowrap;}
+[data-testid="stElementContainer"]:has(.csp-js){display:none!important;}
+/* Barra de Streamlit Cloud: sin "Fork", GitHub ni el menú ⋮ (no son parte de la app) */
+[data-testid="stToolbarActions"],[data-testid="stMainMenu"],[data-testid="stAppDeployButton"]{display:none!important;}
+@media(max-width:768px){
+  /* Menú lateral: botones más grandes para el dedo y fondo oscurecido mientras está abierto */
+  [data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.3rem;}
+  [data-testid="stSidebar"] .stButton>button{min-height:50px!important;padding:10px 14px!important;gap:14px!important;}
+  [data-testid="stSidebar"] .stButton>button>div,
+  [data-testid="stSidebar"] .stButton>button p{font-size:1.1rem!important;}
+  [data-testid="stSidebar"] .stButton>button [data-testid="stIconMaterial"]{font-size:1.5rem!important;}
+  [data-testid="stSidebar"][data-collapsed="false"]{box-shadow:0 0 0 100vmax rgba(40,35,38,.45);}
+}
+@media(max-width:700px){
+  .csp-solo-movil{display:block;}
+  /* Barra de período en una fila: Período · selector · ⟳, y el rango debajo */
+  [class*="st-key-csp_barra_"]>[data-testid="stLayoutWrapper"]>[data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important;align-items:flex-start!important;gap:.5rem!important;}
+  [class*="st-key-csp_barra_"]>[data-testid="stLayoutWrapper"]>[data-testid="stHorizontalBlock"]>[data-testid="stColumn"]:first-child{flex:1 1 auto!important;width:auto!important;min-width:0!important;}
+  [class*="st-key-csp_barra_"]>[data-testid="stLayoutWrapper"]>[data-testid="stHorizontalBlock"]>[data-testid="stColumn"]:last-child{flex:0 0 auto!important;width:auto!important;}
+  [class*="st-key-csp_barra_"] [data-testid="stColumn"] [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important;row-gap:6px!important;}
+  [class*="st-key-csp_barra_"] [data-testid="stElementContainer"]:has(.csp-barra-label){flex:0 0 58px!important;width:58px!important;}
+  [class*="st-key-csp_barra_"] [data-testid="stElementContainer"]:has(.stSelectbox){flex:1 1 calc(100% - 90px)!important;width:auto!important;min-width:0!important;}
+  [class*="st-key-csp_barra_"] [data-testid="stElementContainer"]:has(.stDateInput){flex:1 1 calc(100% - 90px)!important;width:auto!important;min-width:0!important;}
+  [class*="st-key-csp_barra_"] [data-testid="stElementContainer"]:has(.csp-barra-rango){flex:0 0 100%!important;}
+  .csp-barra-rango{height:28px;font-size:.78rem;padding:0 10px;}
+  /* Encabezado: botones (Importar, Descargar…) a lo ancho, uno al lado del otro */
+  .st-key-csp_encabezado [data-testid="stColumn"]:last-child [data-testid="stElementContainer"]:not([class*="st-key-actualizar_"]){flex:1 1 0!important;width:auto!important;}
+  .st-key-csp_encabezado [data-testid="stColumn"]:last-child [data-testid="stElementContainer"]:not([class*="st-key-actualizar_"]) button{width:100%!important;}
+  .st-key-csp_encabezado{padding-bottom:.4rem;}
+  /* Pestañas: si no caben pasan a otra línea (se leen todas, sin cortar) */
+  [data-testid="stTabs"] [role="tablist"]{flex-wrap:wrap!important;overflow:visible!important;}
+  [data-testid="stTabs"] [role="tab"]{padding:8px 11px;}
+  [data-testid="stTabs"] [data-baseweb="tab-highlight"],[data-testid="stTabs"] [data-baseweb="tab-border"]{display:none!important;}
+  /* Dashboard: el informe se achica al ancho del celular; sin el alto de computador queda sin espacio vacío */
+  iframe[data-testid="stIFrame"]{height:560px!important;}
+  [data-testid="stElementContainer"]:has(>iframe[data-testid="stIFrame"]){height:auto!important;}
+  /* Tarjetas un poco más compactas */
+  .csp-kpi{padding:11px 11px 10px;}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;}}

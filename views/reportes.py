@@ -7,7 +7,6 @@ from src.ui import heading, chart, table, download, section, RED, GREY, vacio
 
 
 def sales_view(v, start, end):
-    from views.indicadores import render_ventas
     from src.periodo import barra
     def acciones():
         if get_current_user().get('rol') in ('Gerente', 'Administrador'):
@@ -16,7 +15,6 @@ def sales_view(v, start, end):
         download('ventas', Ventas=v)
     heading('Ventas', 'Consulta las ventas provenientes de FUDO.', acciones)
     barra('ventas')
-    render_ventas(start, end)
     col1, col2 = st.columns(2)
     with col1:
         section('Por origen', 'Ventas según dónde se atendió (local, mostrador, delivery…).')

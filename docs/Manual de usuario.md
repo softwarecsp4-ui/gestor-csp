@@ -371,7 +371,7 @@ faltan recetas o compras por registrar.
 | Un plato no descuenta stock | No tiene receta, o en la carta no es "Plato" | Cargue su receta (6.2) o revise su tipo al cargar la carta (5.1). |
 | Ventas con nombres "sin vincular" | El producto cambió de nombre en FUDO | Vincúlelo en Desde FUDO → Productos sin vincular (5.3). |
 | Las ventas de un día aparecen dobles o incompletas | Se cargó un archivo parcial | Vuelva a cargar el archivo completo de ese día y marque **reemplazar esos días**. |
-| El Dashboard no carga | No hay sesión de Google con acceso al informe, o el link no está configurado | Ábralo con **Abrir en pestaña nueva** e ingrese con la cuenta Google autorizada. El Gerente revisa el link en Configuración → Dashboard. |
+| El Dashboard no carga | No hay sesión de Google con acceso al informe, o el link no está configurado | Ábralo con **Ver en pantalla completa** e ingrese con la cuenta Google autorizada. El Gerente revisa el link en Configuración → Dashboard. |
 | El Dashboard muestra "No hay datos" | No hay datos en el período elegido, o no hay datos del período anterior para comparar | Cambie el período. Las comparaciones aparecen cuando haya dos períodos con datos. |
 | Los datos no se ven actualizados | Otra persona cargó información recién | Presione **⟳** (Actualizar). El Dashboard de Data Studio puede tardar unos minutos. |
 | Cargué un archivo equivocado | — | En **Cargas anteriores**, use **Revertir** sobre esa carga (4.4). |

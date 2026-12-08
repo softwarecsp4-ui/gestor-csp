@@ -37,11 +37,14 @@ def render() -> None:
             st.caption('Pídele al Gerente o al Administrador que lo configure.')
         return
 
-    c1, c2 = st.columns([3, 1])
+    st.markdown('<div class="csp-solo-movil csp-aviso-movil">En el celular el informe se ve pequeño: ábrelo en '
+                '<b>pantalla completa</b> para hacer zoom y cambiar de página con comodidad.</div>',
+                unsafe_allow_html=True)
+    c1, c2 = st.columns([3, 1], vertical_alignment='center')
     c1.caption('Si el informe no carga, inicia sesión en Google con una cuenta que tenga acceso, '
-               'o ábrelo en una pestaña nueva.')
-    c2.link_button('Abrir en pestaña nueva', C.link_normal(url), icon=':material/open_in_new:',
-                   use_container_width=True)
+               'o ábrelo en pantalla completa.')
+    c2.link_button('Ver en pantalla completa', C.link_normal(url), icon=':material/open_in_new:',
+                   type='primary', use_container_width=True)
     if hasattr(st, 'iframe'):                       # Streamlit 1.67 o posterior
         st.iframe(url, height=ALTO)
     else:

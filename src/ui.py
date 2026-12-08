@@ -21,8 +21,6 @@ ICONS={
 }
 def icon(kind):
     return '<span class="csp-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICONS.get(kind,ICONS['chart'])+'</svg></span>'
-def source_banner(label,detail):
-    st.markdown(f'<div class="csp-source"><b>{escape(label)}</b><span>{escape(detail)}</span></div>',unsafe_allow_html=True)
 def heading(title,description,accion=None):
     """Título y subtítulo de la página. `accion` (opcional) dibuja botones a la derecha (Importar, Descargar…)."""
     html=f'<div class="csp-hero"><h1>{escape(title)}</h1><p>{escape(description)}</p></div>'
@@ -54,22 +52,9 @@ def cards(items):
         name,value,note,style,*extra=item
         kind=extra[0] if extra else ('alert' if style in ('warn','bad') else 'chart')
         style=style if style in ('good','warn','bad') else ''
-        parts.append(f'<div class="csp-kpi {style}"><div class="csp-kpi-top"><small>{escape(str(name))}</small>{icon(kind)}</div><strong>{escape(str(value))}</strong><span class="csp-note">{escape(str(note))}</span></div>')
+        nota=re.sub(r'(\d{2}-\d{2}-\d{4})',r'<span class="csp-nw">\1</span>',escape(str(note)))   # las fechas no se cortan
+        parts.append(f'<div class="csp-kpi {style}"><div class="csp-kpi-top"><small>{escape(str(name))}</small>{icon(kind)}</div><strong>{escape(str(value))}</strong><span class="csp-note">{nota}</span></div>')
     st.markdown('<div class="csp-kpis">'+''.join(parts)+'</div>',unsafe_allow_html=True)
-def insight(title,detail,kind='alert'):
-    st.markdown(f'<div class="csp-insight">{icon(kind)}<div><b>{escape(title)}</b><p>{escape(detail)}</p></div></div>',unsafe_allow_html=True)
-def stock_alerts(low,available=True):
-    if not available:
-        st.info('No hay datos de inventario disponibles.');return
-    if low.empty:
-        st.success('Sin alertas de stock en los datos disponibles.');return
-    parts=[]
-    for r in low.sort_values('stock_actual').head(5).itertuples():
-        ratio=max(0,min(100,100*r.stock_actual/r.stock_minimo)) if r.stock_minimo>0 else 0
-        name=escape(str(r.nombre_ingrediente));u=escape(str(r.unidad))
-        parts.append(f'<div class="csp-stock-item"><div class="csp-stock-title"><span>{name}</span><span class="csp-stock-tag">Reponer</span></div><div class="csp-stock-track"><i style="width:{ratio:.2f}%"></i></div><div class="csp-stock-meta">{r.stock_actual:g} / {r.stock_minimo:g} {u} · actual / mínimo</div></div>')
-    st.markdown('<div class="csp-stock">'+''.join(parts)+'</div>',unsafe_allow_html=True)
-    if len(low)>5:st.caption(f'+ {len(low)-5} alertas adicionales en Inventario.')
 def chart(fig,height=320):
     fig.update_layout(height=height,margin=dict(l=12,r=12,t=34,b=20),legend_title_text='',paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',font=dict(color='#62575B',size=12,family='Arial, sans-serif'),legend=dict(orientation='h',y=1.05,x=0),hoverlabel=dict(bgcolor='white',font_color='#282326'),bargap=.29,separators=',.')
     fig.update_xaxes(showgrid=False,automargin=True,zeroline=False)

@@ -8,15 +8,16 @@ from src.auth import (
     is_supabase_configured,
     logout_user,
     require_auth,
+    restaurar_sesion,
     require_role,
 )
 from src.data import ROOT, supabase_data
 from src.db import SupabaseError, medicion_iniciar, medicion_resultado
 import logging
 import time
-from src.kpis import period
 from src.periodo import actual as periodo_actual, barra
 from src.ui import heading
+from src import movil
 
 _t0 = time.perf_counter()
 medicion_iniciar()
@@ -52,6 +53,16 @@ def _encabezado(titulo: str, detalle: str, modulo: str, clave_barra: str, period
     if get_current_user().get('rol') in ('Gerente', 'Administrador'):
         from views.importar import ir_a_importar
         accion = lambda: ir_a_importar(modulo, key=f'importar_desde_{modulo}')
+    if not periodo:                     # sin período: el botón Actualizar va junto a Importar
+        from src.periodo import boton_actualizar
+        previa = accion
+
+        def accion():
+            if previa:
+                previa()
+            boton_actualizar(f'actualizar_{clave_barra}')
+        heading(titulo, detalle, accion)
+        return
     heading(titulo, detalle, accion)
     barra(clave_barra, periodo=periodo)
 
@@ -61,8 +72,17 @@ def _pendiente(titulo: str, detalle: str) -> None:
     st.info('Este módulo se reconstruye sobre el esquema v2 en un sub-paso posterior.')
 
 
+# Celular: el menú lateral se cierra al tocar fuera o al elegir un módulo
+movil.instalar_menu()
+movil.tablas_completas()
+
+# Al recargar la página se retoma la sesión guardada en el navegador (12 horas)
+restaurar_sesion()
+
 # Acceso: solo inicio de sesión. Las cuentas las crea el Gerente (no hay registro público).
 if not is_authenticated():
+    if st.session_state.pop('_cookie_borrar', False):
+        movil.borrar_sesion()
     from views.login import render as login_view
     st.markdown('<span class="csp-auth-mode" aria-hidden="true"></span>', unsafe_allow_html=True)
     with st.container(key='csp_auth_shell'):
@@ -113,8 +133,12 @@ with st.sidebar:
     }
 
     if 'nav_page' not in st.session_state or st.session_state.nav_page not in paginas:
-        st.session_state.nav_page = 'Dashboard' if 'Dashboard' in paginas else paginas[0]
+        # al recargar se vuelve a la página que estaba abierta (?p=… en la dirección)
+        en_url = st.query_params.get('p')
+        st.session_state.nav_page = en_url if en_url in paginas else ('Dashboard' if 'Dashboard' in paginas else paginas[0])
     page = st.session_state.nav_page
+    if st.query_params.get('p') != page:
+        st.query_params['p'] = page
 
     for p_name in paginas:
         if _nav_button(p_name, page == p_name, key=f'nav_btn_{p_name}', icon=iconos_material.get(p_name)):
@@ -131,21 +155,28 @@ with st.sidebar:
         logout_user()
     st.markdown('<div class="csp-sidebar-note">Gestión de restaurante</div>', unsafe_allow_html=True)
 
-# -------------------- Datos en memoria (tabla de Ventas; el botón Actualizar los recarga) --------------------
+# -------------------- Sesión y período --------------------
 token = get_access_token()
-if 'live_data' not in st.session_state:
-    try:
-        with st.spinner('Consultando Supabase…'):
-            st.session_state.live_data = supabase_data(token)
-    except SupabaseError as e:
-        st.error(f'No se pudieron leer los datos de Supabase. {e}')
-        st.stop()
-data = st.session_state.live_data
-v = data['ventas']
+movil.guardar_sesion((st.session_state.get('auth_session') or {}).get('refresh_token'))
 
 # Período de análisis: se elige en la barra bajo el título de cada página (src/periodo.py)
 start, end = periodo_actual()
-v = period(v, 'fecha', start, end)
+
+
+def _ventas_del_periodo():
+    """Ventas del período (solo la página Ventas las usa). Se guardan en memoria por período;
+    el botón Actualizar y las cargas borran 'live_data' para volver a leerlas."""
+    guardado = st.session_state.get('live_data')
+    if not guardado or guardado.get('rango') != (start, end):
+        try:
+            with st.spinner('Consultando Supabase…'):
+                guardado = {'rango': (start, end), 'ventas': supabase_data(token, start, end)['ventas']}
+        except SupabaseError as e:
+            st.error(f'No se pudieron leer los datos de Supabase. {e}')
+            st.stop()
+        st.session_state.live_data = guardado
+    return guardado['ventas']
+
 
 # -------------------- Ruteo de páginas --------------------
 if page == 'Dashboard':
@@ -159,7 +190,7 @@ elif page == 'Importación de datos':
 elif page == 'Ventas':
     require_auth()
     from views.reportes import sales_view as _render
-    _render(v, start, end)
+    _render(_ventas_del_periodo(), start, end)
 elif page == 'Compras':
     require_auth()
     _encabezado('Compras', 'Compras del período, cuentas por pagar y recepciones con diferencias.',

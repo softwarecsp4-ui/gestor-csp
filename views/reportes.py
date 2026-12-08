@@ -21,7 +21,8 @@ def sales_view(v, start, end):
         if v.empty:
             st.caption('Sin ventas.')
         else:
-            chart(px.bar(v.groupby('origen', as_index=False).monto_venta.sum(), x='origen', y='monto_venta', color_discrete_sequence=[RED]))
+            chart(px.bar(v.groupby('origen', as_index=False).monto_venta.sum(), x='origen', y='monto_venta', color_discrete_sequence=[RED],
+                         labels={'origen': 'Origen', 'monto_venta': 'Ventas ($)'}))
     with col2:
         section('Medios de pago', 'Cómo pagaron los clientes.')
         if v.empty:

@@ -1,9 +1,0 @@
-cod_ingrediente,nombre_ingrediente,stock_actual,unidad,stock_minimo,activo,preparado
-ING-101,Reineta,15000,g,3400,1,1
-ING-102,Lomo Liso,30000,g,5000,1,1
-ING-103,Ají amarillo,10000,g,2000,1,1
-ING-104,Arroz grano largo,40000,g,10000,1,1
-ING-105,Pechuga de pollo,25000,g,5000,1,1
-ING-106,Coca-Cola 350ml,60,unidades,15,1,0
-ING-107,Sprite Zero 350ml,40,unidades,10,1,0
-ING-108,Inca Kola 350ml,4,unidades,10,1,0

@@ -1,0 +1,75 @@
+/* Login Figma, página 8. Los selectores se limitan al flujo de acceso. */
+.stApp:has(.st-key-csp_auth_card) {
+  background: #B62F46 !important;
+  color: #282326;
+  color-scheme: light;
+}
+.stApp:has(.st-key-csp_auth_card) [data-testid="stHeader"],
+.stApp:has(.st-key-csp_auth_card) [data-testid="stSidebar"],
+.stApp:has(.st-key-csp_auth_card) [data-testid="stSidebarCollapsedControl"],
+.stApp:has(.st-key-csp_auth_card) [data-testid="stExpandSidebarButton"] {
+  display: none !important;
+}
+.stApp:has(.st-key-csp_auth_card) [data-testid="stMain"] {
+  background: #B62F46;
+}
+.stApp:has(.st-key-csp_auth_card) .block-container {
+  max-width: none !important;
+  width: 100% !important;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px 16px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+.stApp:has(.st-key-csp_auth_card) .block-container > [data-testid="stVerticalBlock"] {
+  width: min(100%, 440px);
+  margin: auto;
+  gap: 0;
+}
+.st-key-csp_auth_card {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 32px 38px 27px;
+  background: #fff;
+  color: #282326;
+  border-radius: 17px;
+  box-shadow: 0 12px 35px rgba(74, 14, 28, .10);
+}
+.st-key-csp_auth_card [data-testid="stImage"] {display: flex; justify-content: center;}
+.st-key-csp_auth_card [data-testid="stImage"] img {object-fit: contain; max-width: 100%; height: auto;}
+.st-key-csp_auth_card .csp-auth-title {
+  color: #282326; text-align: center; font-size: 21px;
+  font-weight: 650; line-height: 1.35; letter-spacing: -.02em; padding: 9px 0 5px; margin: 0;
+}
+.st-key-csp_auth_card [data-testid="stForm"] {border: 0 !important; padding: 0 !important; background: transparent;}
+.st-key-csp_auth_card [data-testid="stForm"] [data-testid="stVerticalBlock"] {gap: .55rem;}
+.st-key-csp_auth_card [data-testid="stWidgetLabel"] p {font-size: 13px; color: #282326; font-weight: 500;}
+.st-key-csp_auth_card [data-baseweb="input"] {background: #fff !important; border: 1px solid #E1DADD !important; border-radius: 7px !important;}
+.st-key-csp_auth_card [data-baseweb="input"]:focus-within {border-color: #B62F46 !important; box-shadow: 0 0 0 2px #F7DCE3;}
+.st-key-csp_auth_card [data-baseweb="input"] input {color: #282326 !important; background: #fff !important; font-size: 16px; min-height: 42px;}
+.st-key-csp_auth_card [data-baseweb="input"] input::placeholder {color: #93898D; opacity: 1;}
+.st-key-csp_auth_card [data-baseweb="input"] button {color: #74676C; background: #fff !important;}
+.st-key-csp_auth_card .csp-auth-hint {font-size: 11px; line-height: 1.45; margin: -5px 0 6px; color: #74676C;}
+.st-key-csp_auth_card .csp-auth-error {font-size: 12px; line-height: 1.35; margin: -3px 0 0; color: #B62F46;}
+.st-key-csp_auth_card [data-testid="stFormSubmitButton"] button {background: #B62F46 !important; border: 1px solid #B62F46 !important; color: white !important; border-radius: 7px; min-height: 44px; margin-top: 6px;}
+.st-key-csp_auth_card [data-testid="stFormSubmitButton"] button:hover {background: #9F243A !important; border-color: #9F243A !important;}
+.st-key-csp_auth_card [data-testid="stFormSubmitButton"] button p {color: white !important; font-size: 14px;}
+.st-key-csp_auth_card .st-key-csp_auth_link {display: flex; flex-direction: row; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 3px;}
+.st-key-csp_auth_card .st-key-csp_auth_link > div {width: auto !important; flex: 0 0 auto;}
+.st-key-csp_auth_card .csp-auth-question {color: #74676C; font-size: 12px; margin: 0;}
+.st-key-csp_auth_card .st-key-csp_auth_link button {color: #B62F46 !important; background: transparent !important; border: 0 !important; padding: 0 !important; min-height: 30px; text-decoration: underline;}
+.st-key-csp_auth_card .st-key-csp_auth_link button p {font-size: 12px; color: #B62F46 !important;}
+.st-key-csp_auth_card .csp-auth-demo {text-align: center; color: #74676C; font-size: 10px; line-height: 1.4; margin: 0;}
+.st-key-csp_auth_card .csp-hero {padding: 0; margin: 0; background: transparent; border: 0; text-align: center;}
+.st-key-csp_auth_card .csp-hero .csp-eyebrow {display: none;}
+.st-key-csp_auth_card .csp-hero h1 {font-size: 21px;}
+@media (max-width: 480px) {
+  .st-key-csp_auth_card {padding: 25px 23px 22px; border-radius: 14px;}
+  .st-key-csp_auth_card .csp-auth-title {font-size: 19px;}
+  .stApp:has(.st-key-csp_auth_card) .block-container {padding: 20px 14px !important;}
+}

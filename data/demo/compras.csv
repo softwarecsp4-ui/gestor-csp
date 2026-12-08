@@ -1,7 +1,0 @@
-num_boleta,rut_proveedor,fecha_emision,estado_pago,estado_recepcion,nombre_ingrediente,cantidad_pedida,cantidad_recibida,precio_unitario,observacion
-B-001,76.123.456-8,2026-10-18,PAGADO,RECIBIDO,Ají amarillo,40,40,4000,Primera entrega OK
-B-001,76.123.456-8,2026-10-18,PAGADO,RECIBIDO,Pechuga de pollo,100,100,4500,Conforme despacho
-B-001,76.123.456-8,2026-10-18,PAGADO,RECIBIDO,Arroz grano largo,100,100,1800,Conforme despacho
-B-002,98.765.432-1,2026-10-19,NO_PAGADO,PARCIALMENTE_RECIBIDO,Papa amarilla,100,80,1500,Pendiente entrega 20kg
-B-002,98.765.432-1,2026-10-19,NO_PAGADO,PARCIALMENTE_RECIBIDO,Cebolla morada,100,100,1200,Conforme
-B-003,11.234.567-9,2026-10-20,PENDIENTE,NO_RECIBIDO,Limón de Pica,60,0,3000,Despacho agendado para mañana

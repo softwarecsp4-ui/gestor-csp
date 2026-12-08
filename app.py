@@ -1,90 +1,222 @@
+import base64
+from html import escape
 import streamlit as st
-st.set_page_config(page_title='Gestor CSP',page_icon='🍽️',layout='wide',initial_sidebar_state='auto')
-import pandas as pd
-from src.data import ROOT,COLS,demo,empty,workbook,sales_file,login,supabase_data
-from src.kpis import period,bills,cost_analysis
+from src.auth import (
+    get_access_token,
+    get_current_user,
+    is_authenticated,
+    is_supabase_configured,
+    logout_user,
+    require_auth,
+    require_role,
+)
+from src.data import ROOT, supabase_data
+from src.db import SupabaseError, medicion_iniciar, medicion_resultado
+import logging
+import time
+from src.kpis import period
+from src.periodo import actual as periodo_actual, barra
 from src.ui import heading
-from views import reports
-st.markdown('<style>'+ (ROOT/'assets/style.css').read_text()+'</style>',unsafe_allow_html=True)
-with st.sidebar:
-    st.image(str(ROOT/'assets/logo.png'),width=190)
-    st.caption('GESTIÓN DE RESTAURANTE · GRUPO 12')
-    page=st.radio('Navegación',['Reportes','Ventas','Compras & Gastos','Recetas','Ingredientes','Proveedores','Importación de datos'],label_visibility='collapsed')
-    st.divider();source=st.radio('Fuente de información',['Demostración','Archivos importados','Supabase'],key='source')
-    target=st.number_input('Meta Food Cost (%)',min_value=1,max_value=100,value=35)
-    confirmed=st.checkbox('Confirmo unidades de compra y recetas por porción',help='Si no hay columna unidad_compra, se supone compra en kg, L o unidades según el catálogo. Confirma también que las recetas representan una porción completa y que los montos usan la misma base tributaria.')
-    st.caption('No modifica las ventas ni el inventario de FUDO.')
-if source=='Demostración':
-    data=demo();st.caption('DEMO ACADÉMICA · Datos de ejemplo de la planilla del grupo 12')
-elif source=='Archivos importados':
-    data=st.session_state.get('uploaded_data',{k:empty(k) for k in COLS});st.caption('ARCHIVOS · Datos de esta sesión, no guardados en Supabase')
-else:
-    try:cfg=st.secrets['supabase'];url=cfg['url'];key=cfg['anon_key']
-    except Exception:
-        st.error('Configura [supabase] en los Secrets de Streamlit. Consulta el README.');st.stop()
-    if 'access_token' not in st.session_state:
-        heading('Bienvenido a Gestor CSP','Acceso de usuarios autorizados por Supabase Auth.')
-        with st.form('login'):
-            email=st.text_input('Correo electrónico');password=st.text_input('Contraseña',type='password');submit=st.form_submit_button('Iniciar sesión',type='primary')
-        if submit:
-            try:st.session_state.access_token=login(url,key,email,password);st.rerun()
-            except Exception:st.error('No fue posible iniciar sesión. Verifica la configuración y las credenciales.')
-        st.stop()
-    if st.sidebar.button('Cerrar sesión'):
-        st.session_state.pop('access_token',None);st.session_state.pop('live_data',None);st.rerun()
-    if 'live_data' not in st.session_state or st.sidebar.button('Actualizar desde Supabase'):
-        try:
-            with st.spinner('Consultando Supabase…'):st.session_state.live_data=supabase_data(url,key,st.session_state.access_token)
-        except Exception as e:st.error(str(e));st.stop()
-    data=st.session_state.live_data;st.caption('SUPABASE · Consulta de solo lectura')
-if page=='Importación de datos':
-    heading('Importación de datos','Usa los registros existentes. No vuelvas a escribir las ventas del restaurante.')
-    st.info('Carga la planilla normalizada del grupo 12 o un archivo de ventas exportado y adaptado a sus seis columnas. La integración directa con FUDO todavía requiere su archivo real o acceso API.')
-    with st.expander('Columnas requeridas de ventas'):st.code(', '.join(COLS['ventas']),language='text')
-    f=st.file_uploader('Planilla de entrada del grupo 12 (.xlsx)',type=['xlsx'],key='all')
-    if f and st.button('Validar y cargar planilla',type='primary'):
-        try:
-            parsed=workbook(f.getvalue());previous=st.session_state.get('uploaded_data',{k:empty(k) for k in COLS});st.session_state.uploaded_data={**previous,**parsed};st.success('Hojas cargadas: '+', '.join(parsed)+'. Selecciona Archivos importados en el menú lateral.')
-        except Exception as e:st.error(str(e))
-    f=st.file_uploader('Solo ventas normalizadas (.csv o .xlsx)',type=['csv','xlsx'],key='sales')
-    if f and st.button('Validar y reemplazar ventas'):
-        try:
-            v=sales_file(f.getvalue(),f.name);previous=st.session_state.get('uploaded_data',{k:empty(k) for k in COLS});st.session_state.uploaded_data={**previous,'ventas':v};st.success(f'{len(v)} filas cargadas. Selecciona Archivos importados en el menú lateral.')
-        except Exception as e:st.error(str(e))
-    with st.expander('Adaptar una exportación de FUDO sin editar el archivo original'):
-        st.caption('Selecciona las columnas equivalentes. Usa un reporte detallado por producto, con ventas válidas y montos totales de línea.')
-        raw=st.file_uploader('Exportación original (.csv o .xlsx)',type=['csv','xlsx'],key='raw_fudo')
-        if raw:
-            try:
-                from io import BytesIO
-                row=st.number_input('Fila de encabezados',min_value=1,max_value=30,value=1,key='fudo_header')
-                if raw.name.lower().endswith('.csv'):
-                    try: original=pd.read_csv(BytesIO(raw.getvalue()),sep=None,engine='python',header=int(row)-1,dtype=str)
-                    except UnicodeDecodeError: original=pd.read_csv(BytesIO(raw.getvalue()),sep=None,engine='python',header=int(row)-1,dtype=str,encoding='latin1')
-                else:
-                    book=pd.ExcelFile(BytesIO(raw.getvalue()));sheet=st.selectbox('Hoja',book.sheet_names,key='fudo_sheet');original=pd.read_excel(book,sheet_name=sheet,header=int(row)-1,dtype=str)
-                fields=list(original.columns.astype(str));original.columns=fields;mapping={}
-                for field in COLS['ventas']:
-                    mapping[field]=st.selectbox(field,['Seleccionar…']+fields,index=fields.index(field)+1 if field in fields else 0,key='fudo_map_'+field)
-                st.dataframe(original.head(5),hide_index=True,use_container_width=True)
-                if st.button('Importar datos mapeados'):
-                    if 'Seleccionar…' in mapping.values() or len(set(mapping.values()))!=len(mapping):raise ValueError('Selecciona seis columnas diferentes.')
-                    from src.data import normalize
-                    v=normalize(original[list(mapping.values())].rename(columns={v:k for k,v in mapping.items()}),'ventas')
-                    previous=st.session_state.get('uploaded_data',{k:empty(k) for k in COLS});st.session_state.uploaded_data={**previous,'ventas':v};st.success(f'{len(v)} filas importadas. Selecciona Archivos importados.')
-            except Exception as e:st.error(str(e))
-    st.warning('Las cargas reemplazan la categoría correspondiente en esta sesión, no acumulan filas ni escriben en FUDO o Supabase. No se deduplican ventas individuales sin un ID de origen.')
+
+_t0 = time.perf_counter()
+medicion_iniciar()
+_log = logging.getLogger('gestor_csp')
+
+st.set_page_config(
+    page_title='Gestor CSP',
+    page_icon=':material/restaurant:',
+    layout='wide',
+    initial_sidebar_state='auto',
+)
+
+st.markdown(
+    '<style>' + (ROOT / 'assets' / 'style.css').read_text(encoding='utf-8') + '</style>',
+    unsafe_allow_html=True,
+)
+
+
+def _nav_button(label: str, is_active: bool, key: str, icon: str | None = None) -> bool:
+    return st.button(
+        label,
+        key=key,
+        icon=icon,
+        type='primary' if is_active else 'secondary',
+        use_container_width=True,
+    )
+
+
+def _encabezado(titulo: str, detalle: str, modulo: str, clave_barra: str, periodo: bool = True) -> None:
+    """Título de la página arriba de las pestañas, con el botón Importar a la derecha
+    (solo para quienes pueden cargar) y debajo la barra de período."""
+    accion = None
+    if get_current_user().get('rol') in ('Gerente', 'Administrador'):
+        from views.importar import ir_a_importar
+        accion = lambda: ir_a_importar(modulo, key=f'importar_desde_{modulo}')
+    heading(titulo, detalle, accion)
+    barra(clave_barra, periodo=periodo)
+
+
+def _pendiente(titulo: str, detalle: str) -> None:
+    heading(titulo, detalle)
+    st.info('Este módulo se reconstruye sobre el esquema v2 en un sub-paso posterior.')
+
+
+# Acceso: solo inicio de sesión. Las cuentas las crea el Gerente (no hay registro público).
+if not is_authenticated():
+    from views.login import render as login_view
+    st.markdown('<span class="csp-auth-mode" aria-hidden="true"></span>', unsafe_allow_html=True)
+    with st.container(key='csp_auth_shell'):
+        _logo = base64.b64encode((ROOT / 'assets' / 'logo.png').read_bytes()).decode()
+        st.markdown(f'<div class="csp-auth-logo"><img src="data:image/png;base64,{_logo}" alt="Con Sabor Peruano"></div>',
+                    unsafe_allow_html=True)
+        if not is_supabase_configured():
+            st.error('Falta configurar Supabase en .streamlit/secrets.toml (SUPABASE_URL y SUPABASE_ANON_KEY).')
+        login_view()
     st.stop()
-v,c,ing,rec,prov=[data[k] for k in ['ventas','compras','ingredientes','recetas','proveedores']]
-all_dates=pd.concat([v.fecha,c.fecha_emision]).dropna();today=pd.Timestamp.today().normalize();lo=all_dates.min() if len(all_dates) else today;hi=all_dates.max() if len(all_dates) else today
+
 with st.sidebar:
-    dates=st.date_input('Período de análisis',value=(lo.date(),hi.date()),min_value=min(lo,today).date(),max_value=max(hi,today).date(),key='period_'+source)
-if not isinstance(dates,(tuple,list)) or len(dates)!=2:st.info('Selecciona la fecha inicial y final.');st.stop()
-start,end=dates;v=period(v,'fecha',start,end);cp=period(c,'fecha_emision',start,end);b=bills(cp);costs=period(c,'fecha_emision',c.fecha_emision.min() if len(c) else start,end);p,consumption=cost_analysis(v,rec,ing,costs,confirmed,target)
-if page=='Reportes':reports.dashboard(v,b,ing,p,start,end,target)
-elif page=='Ventas':reports.sales(v)
-elif page=='Recetas':reports.recipes(p,rec,target,confirmed)
-elif page=='Ingredientes':reports.inventory(ing,consumption,max(1,(end-start).days+1))
-elif page=='Compras & Gastos':reports.purchases(b,cp)
-elif page=='Proveedores':reports.suppliers(prov,b)
-st.divider();st.caption('Con Sabor Peruano · Gestor CSP · Montos expresados en CLP')
+    _logo = base64.b64encode((ROOT / 'assets' / 'logo.png').read_bytes()).decode()
+    st.markdown(f'<div class="csp-side-logo"><img src="data:image/png;base64,{_logo}" alt="Con Sabor Peruano"></div>',
+                unsafe_allow_html=True)
+    user = get_current_user()
+    st.markdown(f'<div class="csp-profile"><span class="csp-avatar" aria-hidden="true">{escape(str(user.get("nombre") or "U")[:1].upper())}</span><div><strong>{escape(str(user.get("nombre", "Usuario")))}</strong><small>{escape(str(user.get("rol", "-")))}</small></div></div>', unsafe_allow_html=True)
+
+    orden_base = [
+        'Dashboard',
+        'Ventas',
+        'Compras',
+        'Recetas',
+        'Inventario',
+        'Proveedores',
+        'Exportación',
+        'Importación de datos',
+        'Configuración',
+        'Usuarios',
+    ]
+    paginas = list(orden_base)
+    if user.get('rol') != 'Gerente':
+        paginas = [p for p in paginas if p != 'Usuarios']
+    if user.get('rol') not in ('Gerente', 'Administrador'):
+        paginas = [p for p in paginas if p not in ('Importación de datos', 'Exportación', 'Configuración')]
+
+    iconos_material = {
+        'Dashboard': ':material/dashboard:',
+        'Exportación': ':material/download:',
+        'Ventas': ':material/receipt_long:',
+        'Compras': ':material/shopping_cart:',
+        'Recetas': ':material/menu_book:',
+        'Inventario': ':material/inventory_2:',
+        'Proveedores': ':material/local_shipping:',
+        'Importación de datos': ':material/upload_file:',
+        'Configuración': ':material/settings:',
+        'Usuarios': ':material/group:',
+    }
+
+    if 'nav_page' not in st.session_state or st.session_state.nav_page not in paginas:
+        st.session_state.nav_page = 'Dashboard' if 'Dashboard' in paginas else paginas[0]
+    page = st.session_state.nav_page
+
+    for p_name in paginas:
+        if _nav_button(p_name, page == p_name, key=f'nav_btn_{p_name}', icon=iconos_material.get(p_name)):
+            st.session_state.nav_page = p_name
+            # Al entrar desde el menú, las pestañas vuelven a abrir en la primera
+            for k in ('recetas_tabs', 'importar_tabs'):
+                if k in st.session_state:
+                    n, _ = st.session_state[k]
+                    st.session_state[k] = (n + 1, None)
+            st.rerun()
+
+    st.divider()
+    if st.button('Cerrar sesión →', type='tertiary', key='cerrar_sesion'):
+        logout_user()
+    st.markdown('<div class="csp-sidebar-note">Gestión de restaurante</div>', unsafe_allow_html=True)
+
+# -------------------- Datos en memoria (tabla de Ventas; el botón Actualizar los recarga) --------------------
+token = get_access_token()
+if 'live_data' not in st.session_state:
+    try:
+        with st.spinner('Consultando Supabase…'):
+            st.session_state.live_data = supabase_data(token)
+    except SupabaseError as e:
+        st.error(f'No se pudieron leer los datos de Supabase. {e}')
+        st.stop()
+data = st.session_state.live_data
+v = data['ventas']
+
+# Período de análisis: se elige en la barra bajo el título de cada página (src/periodo.py)
+start, end = periodo_actual()
+v = period(v, 'fecha', start, end)
+
+# -------------------- Ruteo de páginas --------------------
+if page == 'Dashboard':
+    require_auth()
+    from views.dashboard import render as _render
+    _render()
+elif page == 'Importación de datos':
+    require_role(['Gerente', 'Administrador'])
+    from views.importar import render as _render
+    _render()
+elif page == 'Ventas':
+    require_auth()
+    from views.reportes import sales_view as _render
+    _render(v, start, end)
+elif page == 'Compras':
+    require_auth()
+    _encabezado('Compras', 'Compras del período, cuentas por pagar y recepciones con diferencias.',
+                'compras', 'compras')
+    from views.indicadores import render_compras
+    from views.editar import render_boletas
+    tab_resumen, tab_boletas = st.tabs(['Resumen', 'Boletas'], key='tabs_compras', on_change='rerun')
+    if tab_resumen.open is not False:
+        with tab_resumen:
+            render_compras(start, end)
+    if tab_boletas.open is not False:
+        with tab_boletas:
+            render_boletas()
+elif page == 'Inventario':
+    require_auth()
+    _encabezado('Inventario', 'Stock de hoy calculado por el sistema: último ajuste + compras recibidas − ventas.',
+                'ingredientes', 'inventario', periodo=False)
+    from views.indicadores import render_stock
+    from views.catalogos import render_categorias, render_equivalencias
+    from views.editar import render_ingredientes
+    tabs = st.tabs(['Stock', 'Ingredientes', 'Categorías', 'Equivalencias'], key='tabs_inventario', on_change='rerun')
+    for tab, dibujar in zip(tabs, (render_stock, render_ingredientes, render_categorias, render_equivalencias)):
+        if tab.open is not False:
+            with tab:
+                dibujar()
+elif page == 'Recetas':
+    require_auth()
+    from views.recetas import render as render_recetas
+    render_recetas(start, end)
+elif page == 'Proveedores':
+    require_auth()
+    _encabezado('Proveedores', 'Compras del período y deuda por proveedor.', 'proveedores', 'proveedores')
+    from views.indicadores import render_proveedores as render_resumen_proveedores
+    from views.editar import render_proveedores
+    tab_resumen, tab_admin = st.tabs(['Resumen', 'Administrar'], key='tabs_proveedores', on_change='rerun')
+    if tab_resumen.open is not False:
+        with tab_resumen:
+            render_resumen_proveedores(start, end)
+    if tab_admin.open is not False:
+        with tab_admin:
+            render_proveedores()
+elif page == 'Exportación':
+    require_role(['Gerente', 'Administrador'])
+    from views.exportacion import render as _render
+    _render()
+elif page == 'Configuración':
+    require_role(['Gerente', 'Administrador'])
+    from views.catalogos import render_configuracion
+    render_configuracion()
+elif page == 'Usuarios':
+    require_role(['Gerente'])
+    from views.usuarios import render as _render
+    _render()
+
+st.markdown('<div class="csp-footer">Con Sabor Peruano · Gestor CSP · Todos los montos están expresados en pesos chilenos (CLP).</div>', unsafe_allow_html=True)
+
+# Medición de rendimiento (solo en la consola del servidor; el usuario no la ve)
+_n, _seg = medicion_resultado()
+_log.warning('[tiempo] %s: %.2f s en total · %d consultas a Supabase (%.2f s)',
+             page, time.perf_counter() - _t0, _n, _seg)

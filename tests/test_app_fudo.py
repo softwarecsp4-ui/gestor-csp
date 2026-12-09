@@ -10,7 +10,7 @@ from openpyxl import load_workbook
 from streamlit.testing.v1 import AppTest
 from src import fudo as F
 
-DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Documentos de proyecto')
+DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Archivos no correspondientes', 'Documentos de proyecto')
 PRODUCTOS = open(os.path.join(DOCS, 'Supabase - SQL files', 'productos.xlsx'), 'rb').read()
 VENTAS = open(os.path.join(DOCS, 'FUDO', 'ventas.xlsx'), 'rb').read()
 

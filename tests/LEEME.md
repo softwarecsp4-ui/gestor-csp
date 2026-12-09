@@ -44,12 +44,12 @@ Al final muestra `TOTAL: n/n verificaciones OK`. Si algo falla, muestra qué ver
 - `fresh.sh`: crea el contenedor y aplica los `.sql`.
 - `00c_stub_sin_default.sql`: imita lo mínimo de Supabase (roles, `auth.users`).
 - `esquema_base_rev4.sql`: el esquema v2 antes de las migraciones rev5 a rev12. Las migraciones
-  se leen desde `sql/`.
+  se leen desde `Evidencia Supabase/Scripts SQL/`.
 - `05_maestros.sql`, `06_extra.sql`, `10_fudo.sql`: datos de prueba (usuarios, ingredientes, compras, ventas).
 
-`test_app_fudo.py` y `test_app_recetas.py` leen los Excel de FUDO de `Documentos de proyecto`
+`test_app_fudo.py` y `test_app_recetas.py` leen los Excel de FUDO de `Archivos no correspondientes/Documentos de proyecto`
 (`FUDO/ventas.xlsx` y `Supabase - SQL files/productos.xlsx`), pero no los modifican.
 
 > **Nota:** `base/10_fudo.sql` (ventas reales exportadas de FUDO) y los Excel de
-> `Documentos de proyecto` no se publican en GitHub para proteger la información del
+> `Archivos no correspondientes` no se publican en GitHub para proteger la información del
 > restaurante. Sin ellos, las pruebas que los usan no pueden correr fuera del equipo del proyecto.

@@ -3,7 +3,7 @@
 #      reset.sh build    → arma la plantilla desde cero: esquema base + datos de prueba + migraciones rev5…rev14
 export MSYS_NO_PATHCONV=1
 B="$(cd "$(dirname "$0")" && { pwd -W 2>/dev/null || pwd; })"
-M="$B/../../sql"
+M="$B/../../Evidencia Supabase/Scripts SQL"
 NAME=csp_pg_test
 if [ "$1" = build ]; then
   NOREST=1 bash "$B/fresh.sh" "$B/00c_stub_sin_default.sql" "$B/esquema_base_rev4.sql" "$B/05_maestros.sql" \

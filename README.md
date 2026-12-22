@@ -82,6 +82,10 @@ Principios del modelo:
   teórico de las ventas; las pérdidas (mermas) aparecen como diferencia al registrar un conteo físico.
 - Seguridad por filas (RLS) según el rol; cambios registrados en `auditoria_cambios`.
 
+### Si la app no inicia sesión o no carga datos
+
+El plan gratuito de Supabase **pausa el proyecto tras 7 días sin actividad**. Entrar a https://supabase.com/dashboard, abrir el proyecto y presionar **Restore project**. Cuando diga "Active", la app vuelve a funcionar y los datos no se pierden. Con uso diario no se pausa.
+
 ## 5. Data Studio
 
 Los KPI se leen desde vistas del esquema `reportes` con un usuario de solo lectura (`looker_lector`),

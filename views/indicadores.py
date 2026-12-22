@@ -38,8 +38,18 @@ def _cant(x) -> str:
     return s.replace(',', '§').replace('.', ',').replace('§', '.')
 
 
-def _f(d) -> str:
-    return '-' if d is None or pd.isna(d) else d.strftime('%d-%m-%Y')
+INDIVISIBLES = {'UN', 'CAJA', 'SACO', 'BAND', 'PAQ'}
+
+
+def _cant_u(x, unidad) -> str:
+    """Como _cant, pero las unidades que no se dividen (latas, cajas…) se muestran enteras."""
+    if unidad in INDIVISIBLES and x is not None and not pd.isna(x):
+        return _cant(round(float(x)))
+    return _cant(x)
+
+
+def _f(d, vacio: str = '-') -> str:
+    return vacio if d is None or pd.isna(d) else d.strftime('%d-%m-%Y')
 
 
 def _n(n: int, uno: str, varios: str) -> str:
@@ -136,7 +146,7 @@ def render_stock() -> None:
         ('Para reponer', str(k.reponer), 'En o bajo su stock mínimo', 'warn' if k.reponer else 'good', 'alert'),
         ('Sin stock', str(k.sin_stock), 'Stock 0 o negativo', 'bad' if k.sin_stock else 'good', 'alert'),
         ('Valor del inventario', _clp(k.valor), 'Al último precio de compra', '', 'wallet'),
-        ('Último ajuste', _f(k.ultimo_ajuste), 'Conteo o ajuste más reciente', '', 'doc'),
+        ('Último ajuste', _f(k.ultimo_ajuste), f'{int(stock[stock.activo].fecha_ultimo_conteo.notna().sum())} de {k.activos} ingredientes con conteo', '', 'doc'),
     ])
 
     section('Stock actual')
@@ -157,9 +167,10 @@ def render_stock() -> None:
         st.dataframe(pd.DataFrame({
             'Estado': v.estado.map(ESTADO_ICONO),
             'Ingrediente': v.nombre, 'Categoría': v.categoria.fillna('-'), 'Unidad': v.cod_unidad,
-            'Stock': v.stock_teorico.map(_cant), 'Mínimo': v.stock_minimo.map(_cant),
+            'Stock': [_cant_u(x, u) for x, u in zip(v.stock_teorico, v.cod_unidad)],
+            'Mínimo': [_cant_u(x, u) for x, u in zip(v.stock_minimo, v.cod_unidad)],
             'Valor': v.stock_valorizado.where(v.stock_teorico > 0).map(_clp),
-            'Último ajuste': v.fecha_ultimo_conteo.map(_f),
+            'Último ajuste': v.fecha_ultimo_conteo.map(lambda d: _f(d, 'Sin conteo')),
         }), hide_index=True, use_container_width=True)
         st.caption(f'{_n(len(v), "ingrediente", "ingredientes")}. Sin ajustes, el stock parte en 0 y suma las compras '
                    'recibidas: haz un ajuste con lo que hay físicamente para partir bien.')

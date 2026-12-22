@@ -225,4 +225,31 @@ check('total del documento distinto → error en esa columna con ambos montos',
       any(x['columna'] == 'Total del documento' and '$1.190' in x['mensaje'] and '$11.900' in x['mensaje'] for x in e), e)
 _, e = P.revisar({'compras': pd.DataFrame([fila(total_documento=1190), fila(ingrediente='Lomo', total_documento=2000)])}, L)
 check('misma boleta con dos totales del documento distintos → error', any('valores distintos' in x['mensaje'] for x in e), e)
+print('== Cantidades y precios inusuales (retroalimentación: factura con 6.456 kg y atún a $1)')
+L3 = P.Listas(**{**L.__dict__, 'ultimo_precio': {('cebolla', 'KG'): 1000.0, ('lomo', 'KG'): 8000.0},
+                 'vendedores': {'lomo': {'76123456-0'}}})
+def rev(**kw):
+    return P.revisar({'compras': pd.DataFrame([fila(**kw)])}, L3)[1]
+def msg(e, col):
+    return ' '.join(x['mensaje'] for x in e if x['columna'] == col)
+e = rev(ingrediente='Cebolla', cod_unidad='KG', cantidad_facturada=3111, precio_unitario=1)
+check('precio de $1 → error', 'Precio sospechoso' in msg(e, 'Precio unitario'), e)
+check('3.111 kg → cantidad muy alta', 'Cantidad muy alta' in msg(e, 'Cantidad facturada'), e)
+e = rev(ingrediente='Cebolla', cod_unidad='KG', cantidad_facturada=3111, precio_unitario=1000, observacion='Confirmado: compra grande')
+check('"confirmado" en Observación acepta una cantidad alta', 'Cantidad muy alta' not in msg(e, 'Cantidad facturada'), e)
+e = rev(ingrediente='Cebolla', cod_unidad='KG', cantidad_facturada=10, precio_unitario=9000)
+check('precio 9 veces el de la última compra → error', 'muy distinto' in msg(e, 'Precio unitario'), e)
+e = rev(ingrediente='Cebolla', cod_unidad='KG', cantidad_facturada=10, precio_unitario=1200)
+check('precio cercano al anterior → sin error de precio', msg(e, 'Precio unitario') == '', e)
+e = rev(ingrediente='Lomo', cod_unidad='KG', cantidad_facturada=10, precio_unitario=8000, rut_proveedor='96.543.210-8')
+check('proveedor que nunca vendió ese ingrediente → error', 'nunca había vendido' in msg(e, 'Ingrediente'), e)
+e = rev(ingrediente='Lomo', cod_unidad='KG', cantidad_facturada=10, precio_unitario=8000)
+check('proveedor habitual → sin error', 'nunca había vendido' not in msg(e, 'Ingrediente'), e)
+e = rev(ingrediente='Cebolla', cod_unidad='CAJA', cantidad_facturada=3.5, precio_unitario=5000)
+check('3,5 cajas → debe ser entero', 'número entero' in msg(e, 'Cantidad facturada'), e)
+e = rev(ingrediente='Cebolla', cod_unidad='KG', cantidad_facturada=3.5, precio_unitario=1000)
+check('3,5 kg se acepta', 'entero' not in msg(e, 'Cantidad facturada'), e)
+e = rev(ingrediente='Cebolla', cod_unidad='G', cantidad_facturada=500000, precio_unitario=1)
+check('500.000 g = 500 kg no es "muy alto"', 'muy alta' not in msg(e, 'Cantidad facturada'), e)
+
 print(f'\nRESULTADO FINAL: {sum(ok for _, ok in R)}/{len(R)} OK')

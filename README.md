@@ -9,6 +9,10 @@ Planillas Excel + exportación de FUDO → Gestor CSP (Streamlit) → Supabase �
 
 - Los datos entran por **carga de archivos Excel** (no hay formularios para registrar ventas o compras
   una por una). Cada carga queda registrada y subir dos veces el mismo archivo no duplica datos.
+- Al importar compras, la app **rechaza líneas sospechosas**: cantidades no enteras en unidades que no se dividen
+  (latas, cajas, sacos), precios menores a $10 o muy distintos a la última compra, cantidades sobre 1.000 kg/L,
+  5.000 unidades o 500 envases, y productos que ese proveedor nunca había vendido. Si la línea es correcta,
+  se acepta escribiendo la palabra **confirmado** en la columna *Observación*.
 - La app permite **revisar y corregir** registros puntuales (compras, ingredientes, proveedores, recetas).
 - Los indicadores para el dueño (KPI) se ven en un informe de **Data Studio** insertado en el Dashboard.
 

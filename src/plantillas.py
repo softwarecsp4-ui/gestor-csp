@@ -187,6 +187,8 @@ class Listas:
     ing_info: dict = field(default_factory=dict)               # clave nombre → {nombre, unidad, activo, con_receta}
     conversiones: set = field(default_factory=set)             # (clave nombre, unidad)
     boletas: set = field(default_factory=set)                  # (rut, tipo, folio)
+    ultimo_precio: dict = field(default_factory=dict)          # (clave nombre, unidad) → precio de la última compra
+    vendedores: dict = field(default_factory=dict)             # clave nombre → {rut de quienes ya vendieron ese ingrediente}
     iva: float = 0.19                                          # parametros.IVA
 
     def valores(self, nombre: str) -> list[str]:
@@ -203,9 +205,18 @@ def cargar_listas(token: str) -> Listas:
     conv = db.select(token, 'conversiones_ingrediente', ['cod_ingrediente', 'cod_unidad'])
     bol = db.select(token, 'compras', ['rut_proveedor', 'tipo_documento', 'folio'])
     par = db.select(token, 'parametros', ['clave', 'valor'], filters={'clave': 'eq.IVA'})
+    hist = db.select(token, 'compra_detalle', ['id_compra', 'cod_ingrediente', 'cod_unidad', 'precio_unitario'])
+    cab = db.select(token, 'compras', ['id_compra', 'rut_proveedor'])
     activos = prov.loc[prov.activo.astype(bool)]
     ing_activos = ing.loc[ing.activo.astype(bool) & ing.cod_receta.isna()]
     nombre_de = dict(zip(ing.cod_ingrediente, ing.nombre))
+    ultimo_precio, vendedores = {}, {}
+    if not hist.empty:
+        hist = hist.merge(cab, on='id_compra', how='left').sort_values('id_compra')
+        for r in hist.itertuples():
+            k = clave(nombre_de.get(r.cod_ingrediente))
+            ultimo_precio[(k, r.cod_unidad)] = float(r.precio_unitario)
+            vendedores.setdefault(k, set()).add(r.rut_proveedor)
     return Listas(
         proveedores=[etiqueta_proveedor(r.rut_proveedor, r.nombre) for r in activos.itertuples()],
         ingredientes=list(ing_activos.nombre),
@@ -221,6 +232,7 @@ def cargar_listas(token: str) -> Listas:
         conversiones={(clave(nombre_de.get(r.cod_ingrediente)), r.cod_unidad) for r in conv.itertuples()},
         boletas={(r.rut_proveedor, r.tipo_documento, str(r.folio)) for r in bol.itertuples()},
         iva=float(par.valor.iloc[0]) if not par.empty else 0.19,
+        ultimo_precio=ultimo_precio, vendedores=vendedores,
     )
 
 
@@ -779,6 +791,7 @@ def revisar(datos: dict[str, pd.DataFrame], listas: Listas) -> tuple[dict[str, p
                 df.at[i, 'medio_pago'] = medio or r['medio_pago']
             unidad_stock = _revisar_ingrediente(errores, df, i, r, listas, ing_nuevos)
             _revisar_unidad(errores, r, unidad_stock, listas, ing_nuevos)
+            _revisar_cantidad_precio(errores, r, listas)
         # Boletas que ya están cargadas
         vistos = set()
         for r in df.to_dict('records'):
@@ -795,6 +808,48 @@ def revisar(datos: dict[str, pd.DataFrame], listas: Listas) -> tuple[dict[str, p
                        f"(${_peso(t['total_documento']):,}): revisa cantidades y precios.".replace(',', '.'))
     errores.sort(key=lambda e: (list(MODULOS).index(next(k for k, m in MODULOS.items() if m.hoja == e['hoja'])), e['fila']))
     return norm, errores
+
+
+# Topes para detectar errores de digitación (por línea de compra)
+PRECIO_MINIMO = 10                 # un precio de $1 es casi seguro un error
+CANTIDAD_MAXIMA = {'masa': 1000, 'volumen': 1000, 'unidad': 5000, 'empaque': 500}   # KG, L, UN, envases
+FACTOR_PRECIO = 5                  # el precio no puede ser > 5 veces ni < 1/5 del de la última compra
+CONFIRMADO = 'confirmado'          # palabra en "Observación" para aceptar una línea inusual a propósito
+
+
+def _revisar_cantidad_precio(errores, r, listas: Listas) -> None:
+    """Cantidades enteras en unidades que no se dividen, cantidades y precios fuera de rango, y proveedor
+    que nunca había vendido ese ingrediente. Escribir "confirmado" en Observación acepta lo inusual."""
+    f, u = r['_fila'], r['cod_unidad']
+    tipo = listas.unidad_tipo.get(u)
+    confirmado = CONFIRMADO in clave(r.get('observacion') or '')
+    for col in ('cantidad_facturada', 'cantidad_recibida'):
+        v = r.get(col)
+        if v is None or _vacio(v):
+            continue
+        if tipo in ('unidad', 'empaque') and float(v) != int(float(v)):
+            _error(errores, 'compras', f, col, f'La unidad {u} no se divide: la cantidad debe ser un número entero (escribiste {v}).')
+        tope = CANTIDAD_MAXIMA.get(tipo)
+        cant = float(v) / (1000 if u in ('G', 'ML') else 1)
+        if tope and cant > tope and not confirmado:
+            _error(errores, 'compras', f, col, f'Cantidad muy alta ({v} {u}): ¿está bien digitada? Si es correcta, '
+                                               f'escribe "{CONFIRMADO}" en Observación.')
+    p = r.get('precio_unitario')
+    if p is None or _vacio(p) or float(p) <= 0:
+        return
+    if float(p) < PRECIO_MINIMO:
+        _error(errores, 'compras', f, 'precio_unitario',
+               f'Precio sospechoso (${float(p):,.0f} por {u}): debe ser al menos ${PRECIO_MINIMO}. Revisa el valor.'.replace(',', '.'))
+    k = clave(r['ingrediente'] or '')
+    ultimo = listas.ultimo_precio.get((k, u))
+    if ultimo and not confirmado and not (ultimo / FACTOR_PRECIO <= float(p) <= ultimo * FACTOR_PRECIO):
+        _error(errores, 'compras', f, 'precio_unitario',
+               f'El precio (${float(p):,.0f}) es muy distinto al de la última compra (${ultimo:,.0f}). Si es correcto, '
+               f'escribe "{CONFIRMADO}" en Observación.'.replace(',', '.'))
+    quienes = listas.vendedores.get(k)
+    if quienes and r['rut_proveedor'] and r['rut_proveedor'] not in quienes and not confirmado:
+        _error(errores, 'compras', f, 'ingrediente',
+               f'Este proveedor nunca había vendido "{r["ingrediente"]}". Si es correcto, escribe "{CONFIRMADO}" en Observación.')
 
 
 def _revisar_ingrediente(errores, df, i, r, listas: Listas, ing_nuevos) -> str | None:
